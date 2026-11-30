@@ -1,9 +1,23 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { BoardService } from '../../data/board.service';
-import { PRIORITY_OPTIONS, Task, TASK_STATUSES } from '../../data/models';
+import { Actions, ofType } from '@ngrx/effects';
+import { Store } from '@ngrx/store';
+import { filter } from 'rxjs';
+import { PRIORITY_OPTIONS, Task } from '../../data/models';
 import { HasUnsavedChanges } from '../../shared/unsaved-changes.guard';
+import {
+  updateTask,
+  updateTaskFailure,
+  updateTaskSuccess,
+} from '../../store/boards/boards.actions';
+import { selectBoardById, selectTaskById } from '../../store/boards/boards.selectors';
 import {
   DESCRIPTION_MAX_LENGTH,
   getErrorMessage,
@@ -28,7 +42,8 @@ import {
 export class EditTask implements HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly boardService = inject(BoardService);
+  private readonly store = inject(Store);
+  private readonly actions = inject(Actions);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
@@ -38,9 +53,11 @@ export class EditTask implements HasUnsavedChanges {
   private readonly taskId = this.route.snapshot.paramMap.get('taskId') ?? '';
 
   // taskExistsGuard only activates this route when the task exists.
-  private readonly task = this.boardService.getTask(this.boardId, this.taskId) as Task;
+  private readonly task = this.getTaskFromStore();
 
-  protected readonly statusOptions = TASK_STATUSES;
+  /** The Status dropdown lists this board's columns. */
+  protected readonly board = this.store.selectSignal(selectBoardById(this.boardId));
+  protected readonly columns = this.board()?.columns ?? [];
   protected readonly priorityOptions = PRIORITY_OPTIONS;
   protected readonly getErrorMessage = getErrorMessage;
 
@@ -55,7 +72,11 @@ export class EditTask implements HasUnsavedChanges {
         Validators.pattern(NOT_BLANK_PATTERN),
         // Exclude this task, so keeping its own title is allowed.
         uniqueTitleValidator((title) =>
-          this.boardService.isTitleTaken(this.boardId, title, this.taskId),
+          (this.board()?.tasks ?? []).some(
+            (task) =>
+              task.id !== this.taskId &&
+              task.title.trim().toLowerCase() === title.trim().toLowerCase(),
+          ),
         ),
       ],
     ],
@@ -64,9 +85,56 @@ export class EditTask implements HasUnsavedChanges {
     priority: [this.task.priority, Validators.required],
     // An existing task may keep a due date that has already passed.
     dueDate: [this.task.dueDate ?? '', notInPastValidator(this.task.dueDate)],
+    // A FormArray holds a list of controls whose length can change: one control per subtask.
+    subtasks: this.buildSubtasksArray(),
   });
 
   protected readonly submitError = signal('');
+
+  constructor() {
+    this.actions
+      .pipe(
+        ofType(updateTaskSuccess),
+        filter(({ boardId, task }) => boardId === this.boardId && task.id === this.taskId),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ task }) => {
+        this.form.markAsPristine();
+        this.router.navigate(['tasks', task.id], {
+          relativeTo: this.route.parent,
+          queryParamsHandling: 'preserve',
+          replaceUrl: true,
+        });
+      });
+
+    this.actions
+      .pipe(ofType(updateTaskFailure), takeUntilDestroyed())
+      .subscribe(({ error }) => this.submitError.set(error));
+  }
+
+  protected addSubtask(): void {
+    this.form.controls.subtasks.push(this.createSubtaskControl(''));
+    this.form.markAsDirty();
+  }
+
+  protected removeSubtask(index: number): void {
+    this.form.controls.subtasks.removeAt(index);
+    this.form.markAsDirty();
+  }
+
+  /** One control per saved subtask, pre-filled with its title. */
+  private buildSubtasksArray() {
+    return this.formBuilder.array(
+      this.task.subtasks.map((subtask) => this.createSubtaskControl(subtask.title)),
+    );
+  }
+
+  private createSubtaskControl(title: string) {
+    return this.formBuilder.control(title, [
+      Validators.required,
+      Validators.pattern(NOT_BLANK_PATTERN),
+    ]);
+  }
 
   /** Used by unsavedChangesGuard. "dirty" means the user changed at least one field. */
   hasUnsavedChanges(): boolean {
@@ -85,34 +153,40 @@ export class EditTask implements HasUnsavedChanges {
       return;
     }
 
-    const updatedTask = this.boardService.updateTask(this.boardId, this.taskId, this.form.getRawValue());
-
-    if (!updatedTask) {
-      this.submitError.set("The changes couldn't be saved because this task no longer exists.");
-      return;
-    }
-
-    this.form.markAsPristine(); // saved, so the guard shouldn't warn
-    // Show the updated task on top of the board. replaceUrl: Back won't reopen the form.
-    this.router.navigate(['tasks', updatedTask.id], {
-      relativeTo: this.route.parent,
-      queryParamsHandling: 'preserve',
-      replaceUrl: true,
-    });
+    this.store.dispatch(
+      updateTask({
+        boardId: this.boardId,
+        taskId: this.taskId,
+        value: this.form.getRawValue(),
+      }),
+    );
   }
 
   /** Puts every field back to the task's saved values. */
   protected discardChanges(): void {
+    // reset() can't bring back removed subtask rows, so rebuild the list first.
+    this.form.setControl('subtasks', this.buildSubtasksArray());
     this.form.reset();
     this.submitError.set('');
   }
 
   /** Back to the board. If the form has changes, unsavedChangesGuard asks first. */
   protected cancel(): void {
-    this.router.navigate(['./'], { relativeTo: this.route.parent, queryParamsHandling: 'preserve' });
+    this.router.navigate(['./'], {
+      relativeTo: this.route.parent,
+      queryParamsHandling: 'preserve',
+    });
   }
 
   private focusFirstInvalidField(): void {
     this.host.nativeElement.querySelector<HTMLElement>('.ng-invalid:not(form)')?.focus();
+  }
+
+  private getTaskFromStore(): Task {
+    const task = this.store.selectSignal(selectTaskById(this.boardId, this.taskId))();
+    if (!task) {
+      throw new Error(`Task "${this.taskId}" was not available after the route guard succeeded.`);
+    }
+    return task;
   }
 }

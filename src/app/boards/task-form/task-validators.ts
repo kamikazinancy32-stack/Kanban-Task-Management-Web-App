@@ -48,11 +48,9 @@ export function getErrorMessage(errors: ValidationErrors | null): string {
   if (!errors) {
     return '';
   }
-  if (errors['required']) {
-    return 'This field is required.';
-  }
-  if (errors['pattern']) {
-    return "Can't be only spaces.";
+  // NOT_BLANK_PATTERN fails for text made only of spaces, which counts as empty too.
+  if (errors['required'] || errors['pattern']) {
+    return "Can't be empty";
   }
   if (errors['minlength']) {
     return `Must be at least ${errors['minlength'].requiredLength} characters.`;

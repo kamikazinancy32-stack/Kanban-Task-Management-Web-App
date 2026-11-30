@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { provideKanbanState } from './store/boards/boards.providers';
 
 /** Tests for the app shell: the sidebar navigation and its active links. */
 describe('App', () => {
@@ -10,7 +11,7 @@ describe('App', () => {
 
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [...provideKanbanState(), provideRouter(routes)],
     }).compileComponents();
   });
 
@@ -55,8 +56,12 @@ describe('App', () => {
     await router.navigateByUrl('/boards');
     await fixture.whenStable();
 
-    const links = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('.nav-link');
-    const marketingLink = Array.from(links).find((link) => link.textContent?.includes('Marketing Plan'));
+    const links = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+      '.nav-link',
+    );
+    const marketingLink = Array.from(links).find((link) =>
+      link.textContent?.includes('Marketing Plan'),
+    );
     marketingLink?.click();
     await fixture.whenStable();
 

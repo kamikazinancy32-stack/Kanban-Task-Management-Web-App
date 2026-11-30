@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Store } from '@ngrx/store';
 import {
   NavigationCancel,
   NavigationEnd,
@@ -9,6 +10,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { Sidebar } from './layout/sidebar/sidebar';
+import { loadBoardsIfNeeded } from './store/boards/ensure-boards-loaded';
 
 @Component({
   imports: [RouterOutlet, Sidebar],
@@ -18,10 +20,12 @@ import { Sidebar } from './layout/sidebar/sidebar';
 })
 export class App {
   private readonly router = inject(Router);
+  private readonly store = inject(Store);
 
   protected readonly sidebarHidden = signal(false);
 
   constructor() {
+    loadBoardsIfNeeded(this.store);
     this.logNavigationEvents();
   }
 

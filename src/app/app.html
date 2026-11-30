@@ -7,6 +7,9 @@
     <router-outlet />
   </main>
 
+  <!-- Named outlet for modals that can open over any page, e.g. (modal:new-board) -->
+  <router-outlet name="modal" />
+
   @if (sidebarHidden()) {
     <button
       type="button"

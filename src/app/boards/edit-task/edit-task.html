@@ -5,7 +5,12 @@
     <h2 class="modal-title" id="edit-task-heading">Edit task</h2>
     <button type="button" class="modal-close" aria-label="Close" (click)="cancel()">
       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-        <path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m1 1 12 12M13 1 1 13" />
+        <path
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          d="m1 1 12 12M13 1 1 13"
+        />
       </svg>
     </button>
   </header>
@@ -41,13 +46,62 @@
         formControlName="description"
         [class.is-invalid]="showError(form.controls.description)"
         [attr.aria-invalid]="showError(form.controls.description)"
-        [attr.aria-describedby]="showError(form.controls.description) ? 'edit-description-error' : null"
+        [attr.aria-describedby]="
+          showError(form.controls.description) ? 'edit-description-error' : null
+        "
       ></textarea>
       @if (showError(form.controls.description)) {
         <p class="form-error" id="edit-description-error">
           {{ getErrorMessage(form.controls.description.errors) }}
         </p>
       }
+    </div>
+
+    <!-- formArrayName connects this block to the "subtasks" FormArray; [formControlName]="i" picks one row. -->
+    <div
+      class="form-field"
+      role="group"
+      aria-labelledby="edit-subtasks-label"
+      formArrayName="subtasks"
+    >
+      <p class="form-label" id="edit-subtasks-label">Subtasks</p>
+
+      @for (control of form.controls.subtasks.controls; track control; let i = $index) {
+        <div class="list-row">
+          <div class="list-row-field">
+            <input
+              type="text"
+              class="form-control"
+              autocomplete="off"
+              placeholder="e.g. Make coffee"
+              [attr.aria-label]="'Subtask ' + (i + 1)"
+              [formControlName]="i"
+              [class.is-invalid]="showError(control)"
+              [attr.aria-invalid]="showError(control)"
+            />
+            @if (showError(control)) {
+              <span class="inline-error">{{ getErrorMessage(control.errors) }}</span>
+            }
+          </div>
+          <button
+            type="button"
+            class="remove-row"
+            [attr.aria-label]="'Remove subtask ' + (i + 1)"
+            (click)="removeSubtask(i)"
+          >
+            <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="m12.7 0 2.1 2.1-5.3 5.4 5.3 5.3-2.1 2.1-5.3-5.3L2 15l-2-2.1 5.3-5.4L0 2.1 2.1 0l5.3 5.3z"
+              />
+            </svg>
+          </button>
+        </div>
+      }
+
+      <button type="button" class="button button-secondary" (click)="addSubtask()">
+        + Add New Subtask
+      </button>
     </div>
 
     <div class="form-row">
@@ -60,8 +114,8 @@
           [class.is-invalid]="showError(form.controls.status)"
           [attr.aria-invalid]="showError(form.controls.status)"
         >
-          @for (option of statusOptions; track option.status) {
-            <option [value]="option.status">{{ option.label }}</option>
+          @for (column of columns; track column.id) {
+            <option [value]="column.id">{{ column.name }}</option>
           }
         </select>
         @if (showError(form.controls.status)) {

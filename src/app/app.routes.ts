@@ -16,6 +16,15 @@ export const routes: Routes = [
     loadComponent: () => import('./settings/settings').then((m) => m.Settings),
     canDeactivate: [unsavedChangesGuard],
   },
+  {
+    // Secondary route in the named "modal" outlet (see app.html). It is shown next to
+    // the primary route, so the board stays visible behind the modal.
+    // URL example: /boards/roadmap(modal:new-board)
+    path: 'new-board',
+    outlet: 'modal',
+    loadComponent: () => import('./boards/add-board/add-board').then((m) => m.AddBoard),
+    canDeactivate: [unsavedChangesGuard],
+  },
   { path: 'not-found', title: 'Page not found | Kanban', component: NotFound },
   // The wildcard must stay last: the router uses the first route that matches.
   { path: '**', title: 'Page not found | Kanban', component: NotFound },

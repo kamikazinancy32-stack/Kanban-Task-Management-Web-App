@@ -1,9 +1,14 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm, NgModel } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { BoardService } from '../../data/board.service';
-import { Priority, PRIORITY_OPTIONS, TASK_STATUSES, TaskStatus } from '../../data/models';
+import { Actions, ofType } from '@ngrx/effects';
+import { Store } from '@ngrx/store';
+import { filter } from 'rxjs';
+import { Priority, PRIORITY_OPTIONS } from '../../data/models';
 import { HasUnsavedChanges } from '../../shared/unsaved-changes.guard';
+import { addTask, addTaskFailure, addTaskSuccess } from '../../store/boards/boards.actions';
+import { selectBoardById } from '../../store/boards/boards.selectors';
 import {
   DESCRIPTION_MAX_LENGTH,
   getErrorMessage,
@@ -31,14 +36,17 @@ import {
 export class AddTask implements HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly boardService = inject(BoardService);
+  private readonly store = inject(Store);
+  private readonly actions = inject(Actions);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   // The modal covers the rest of the page, so this component is always created
   // fresh for one board. Reading the parent's :boardId once (snapshot) is enough.
   protected readonly boardId = this.route.parent?.snapshot.paramMap.get('boardId') ?? '';
 
-  protected readonly statusOptions = TASK_STATUSES;
+  /** The Status dropdown lists this board's columns. */
+  protected readonly board = this.store.selectSignal(selectBoardById(this.boardId));
+  protected readonly columns = computed(() => this.board()?.columns ?? []);
   protected readonly priorityOptions = PRIORITY_OPTIONS;
   protected readonly titleMinLength = TITLE_MIN_LENGTH;
   protected readonly titleMaxLength = TITLE_MAX_LENGTH;
@@ -51,15 +59,54 @@ export class AddTask implements HasUnsavedChanges {
   protected readonly task = {
     title: '',
     description: '',
-    status: '' as TaskStatus | '',
+    status: '', // a column id; '' until the user picks one
     priority: 'medium' as Priority,
     dueDate: '',
+    // Each row has its own id, so Angular can track the rows and give each
+    // input a unique name, even after rows are added or removed.
+    subtasks: [
+      { id: 1, title: '' },
+      { id: 2, title: '' },
+    ],
   };
 
+  protected readonly subtaskPlaceholders = ['e.g. Make coffee', 'e.g. Drink coffee & smile'];
   protected readonly submitError = signal('');
 
   private readonly form = viewChild.required(NgForm);
   private saved = false;
+  private nextSubtaskId = 3;
+
+  constructor() {
+    this.actions
+      .pipe(
+        ofType(addTaskSuccess),
+        filter(({ boardId }) => boardId === this.boardId),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ task }) => {
+        this.saved = true;
+        this.router.navigate(['tasks', task.id], {
+          relativeTo: this.route.parent,
+          queryParamsHandling: 'preserve',
+          replaceUrl: true,
+        });
+      });
+
+    this.actions
+      .pipe(ofType(addTaskFailure), takeUntilDestroyed())
+      .subscribe(({ error }) => this.submitError.set(error));
+  }
+
+  protected addSubtask(): void {
+    this.task.subtasks.push({ id: this.nextSubtaskId++, title: '' });
+    this.form().form.markAsDirty();
+  }
+
+  protected removeSubtask(index: number): void {
+    this.task.subtasks.splice(index, 1);
+    this.form().form.markAsDirty();
+  }
 
   /** Used by unsavedChangesGuard. "dirty" means the user changed at least one field. */
   hasUnsavedChanges(): boolean {
@@ -78,28 +125,23 @@ export class AddTask implements HasUnsavedChanges {
     }
 
     // status can't be '' here: the "required" validator already passed.
-    const createdTask = this.boardService.addTask(this.boardId, {
-      ...this.task,
-      status: this.task.status as TaskStatus,
-    });
-
-    if (!createdTask) {
-      this.submitError.set("The task couldn't be created because this board no longer exists.");
-      return;
-    }
-
-    this.saved = true;
-    // Show the new task on top of the board. replaceUrl: Back won't reopen the submitted form.
-    this.router.navigate(['tasks', createdTask.id], {
-      relativeTo: this.route.parent,
-      queryParamsHandling: 'preserve',
-      replaceUrl: true,
-    });
+    this.store.dispatch(
+      addTask({
+        boardId: this.boardId,
+        value: {
+          ...this.task,
+          subtasks: this.task.subtasks.map((subtask) => subtask.title),
+        },
+      }),
+    );
   }
 
   /** Back to the board. If the form has changes, unsavedChangesGuard asks first. */
   protected cancel(): void {
-    this.router.navigate(['./'], { relativeTo: this.route.parent, queryParamsHandling: 'preserve' });
+    this.router.navigate(['./'], {
+      relativeTo: this.route.parent,
+      queryParamsHandling: 'preserve',
+    });
   }
 
   private focusFirstInvalidField(): void {

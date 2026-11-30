@@ -1,3 +1,10 @@
+@if (loading()) {
+  <p role="status">Loading board...</p>
+}
+@if (error(); as error) {
+  <p role="alert">{{ error }}</p>
+}
+
 @if (board(); as board) {
   <header class="board-header">
     <h1 class="board-title">{{ board.name }}</h1>
@@ -17,25 +24,39 @@
         </select>
       </label>
 
-      <!-- Relative link: opens /boards/:boardId/tasks/new -->
-      <a
-        class="button add-task-button"
-        routerLink="tasks/new"
-        queryParamsHandling="preserve"
-        aria-label="Add new task"
-      >
-        <span aria-hidden="true">+</span>
-        <span class="add-task-text">Add New Task</span>
-      </a>
+      @if (board.columns.length > 0) {
+        <!-- Relative link: opens /boards/:boardId/tasks/new -->
+        <a
+          class="button add-task-button"
+          routerLink="tasks/new"
+          queryParamsHandling="preserve"
+          aria-label="Add new task"
+        >
+          <span aria-hidden="true">+</span>
+          <span class="add-task-text">Add New Task</span>
+        </a>
+      } @else {
+        <!-- A link can't be disabled, so a board without columns shows a disabled button instead. -->
+        <button type="button" class="button add-task-button" aria-label="Add new task" disabled>
+          <span aria-hidden="true">+</span>
+          <span class="add-task-text">Add New Task</span>
+        </button>
+      }
     </div>
   </header>
 
+  @if (board.columns.length === 0) {
+    <div class="board-empty">
+      <p class="board-empty-text">This board is empty. Create a new column to get started.</p>
+    </div>
+  }
+
   <div class="columns">
-    @for (column of columns(); track column.status) {
-      <section class="column" [attr.aria-label]="column.label + ' column'">
+    @for (column of columns(); track column.id) {
+      <section class="column" [attr.aria-label]="column.name + ' column'">
         <h2 class="column-title">
-          <span class="status-dot status-{{ column.status }}"></span>
-          {{ column.label }} ({{ column.tasks.length }})
+          <span class="status-dot" [style.background]="column.color"></span>
+          {{ column.name }} ({{ column.tasks.length }})
         </h2>
 
         @for (task of column.tasks; track task.id) {

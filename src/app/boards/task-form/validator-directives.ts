@@ -1,6 +1,7 @@
 import { Directive, inject, input } from '@angular/core';
 import { AbstractControl, NG_VALIDATORS, ValidationErrors, Validator } from '@angular/forms';
-import { BoardService } from '../../data/board.service';
+import { Store } from '@ngrx/store';
+import { selectAllBoards } from '../../store/boards/boards.selectors';
 import { notInPastValidator, uniqueTitleValidator } from './task-validators';
 
 /*
@@ -15,13 +16,15 @@ import { notInPastValidator, uniqueTitleValidator } from './task-validators';
   providers: [{ provide: NG_VALIDATORS, useExisting: UniqueTitleValidatorDirective, multi: true }],
 })
 export class UniqueTitleValidatorDirective implements Validator {
-  private readonly boardService = inject(BoardService);
+  private readonly boards = inject(Store).selectSignal(selectAllBoards);
 
   /** The board whose task titles must not be repeated. */
   readonly boardId = input.required<string>({ alias: 'appUniqueTitle' });
 
   private readonly validator = uniqueTitleValidator((title) =>
-    this.boardService.isTitleTaken(this.boardId(), title),
+    (this.boards().find((board) => board.id === this.boardId())?.tasks ?? []).some(
+      (task) => task.title.trim().toLowerCase() === title.trim().toLowerCase(),
+    ),
   );
 
   validate(control: AbstractControl): ValidationErrors | null {

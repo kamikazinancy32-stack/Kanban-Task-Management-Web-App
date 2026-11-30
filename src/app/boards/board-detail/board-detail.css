@@ -111,6 +111,20 @@
   font-weight: 700;
 }
 
+.board-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.board-empty-text {
+  color: var(--color-text-muted);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
 .column-empty {
   padding: 24px 16px;
   border: 2px dashed var(--color-border);

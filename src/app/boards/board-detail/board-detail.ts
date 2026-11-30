@@ -1,17 +1,24 @@
 import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
-import { BoardService } from '../../data/board.service';
+import { Store } from '@ngrx/store';
+import { distinctUntilChanged, filter, map } from 'rxjs';
 import {
   countCompletedSubtasks,
+  getColumnColor,
   isPriorityFilter,
   PRIORITY_FILTERS,
   PriorityFilter,
-  TASK_STATUSES,
 } from '../../data/models';
 import { SettingsService } from '../../data/settings.service';
+import { loadTasks, selectBoard } from '../../store/boards/boards.actions';
+import {
+  selectBoardsError,
+  selectBoardsLoading,
+  selectSelectedBoard,
+  selectSelectedBoardTasks,
+} from '../../store/boards/boards.selectors';
 
 @Component({
   selector: 'app-board-detail',
@@ -22,44 +29,63 @@ import { SettingsService } from '../../data/settings.service';
 export class BoardDetail {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly boardService = inject(BoardService);
+  private readonly store = inject(Store);
   private readonly settings = inject(SettingsService);
 
   protected readonly priorityOptions = PRIORITY_FILTERS;
   protected readonly countCompletedSubtasks = countCompletedSubtasks;
-
-  // paramMap is an Observable: when the user moves from one board to another,
-  // Angular reuses this component, and paramMap emits the new :boardId.
-  private readonly boardId = toSignal(
-    this.route.paramMap.pipe(map((params) => params.get('boardId') ?? '')),
-    { initialValue: '' },
-  );
 
   private readonly priorityParam = toSignal(
     this.route.queryParamMap.pipe(map((params) => params.get('priority'))),
     { initialValue: null },
   );
 
-  protected readonly board = computed(() => this.boardService.getBoard(this.boardId()));
+  protected readonly board = this.store.selectSignal(selectSelectedBoard);
+  private readonly boardTasks = this.store.selectSignal(selectSelectedBoardTasks);
+  protected readonly loading = this.store.selectSignal(selectBoardsLoading);
+  protected readonly error = this.store.selectSignal(selectBoardsError);
+  private readonly defaultPriority = toSignal(this.settings.defaultPriority$, {
+    initialValue: this.settings.getDefaultPriority(),
+  });
 
   /** A valid ?priority= in the URL wins. Otherwise the saved default from Settings is used. */
   protected readonly activePriority = computed<PriorityFilter>(() => {
     const priorityFromUrl = this.priorityParam();
-    return isPriorityFilter(priorityFromUrl) ? priorityFromUrl : this.settings.defaultPriority();
+    return isPriorityFilter(priorityFromUrl) ? priorityFromUrl : this.defaultPriority();
   });
 
-  /** The three columns, each with the tasks that match the current priority filter. */
+  /** The board's columns, each with its dot color and the tasks that match the current priority filter. */
   protected readonly columns = computed(() => {
-    const tasks = this.board()?.tasks ?? [];
+    const board = this.board();
+    if (!board) {
+      return [];
+    }
+
     const priority = this.activePriority();
+    const tasks = this.boardTasks();
     const visibleTasks =
       priority === 'all' ? tasks : tasks.filter((task) => task.priority === priority);
 
-    return TASK_STATUSES.map((column) => ({
+    return board.columns.map((column, index) => ({
       ...column,
-      tasks: visibleTasks.filter((task) => task.status === column.status),
+      color: getColumnColor(index),
+      tasks: visibleTasks.filter((task) => task.status === column.id),
     }));
   });
+
+  constructor() {
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('boardId') ?? ''),
+        filter(Boolean),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((boardId) => {
+        this.store.dispatch(selectBoard({ boardId }));
+        this.store.dispatch(loadTasks({ boardId }));
+      });
+  }
 
   /** Changing the dropdown updates the URL; the URL then drives what is shown. */
   protected onPriorityChange(priority: PriorityFilter): void {

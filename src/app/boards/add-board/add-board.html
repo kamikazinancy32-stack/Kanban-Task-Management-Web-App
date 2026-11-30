@@ -1,0 +1,90 @@
+<div class="modal-backdrop" (click)="cancel()"></div>
+
+<section class="modal" role="dialog" aria-modal="true" aria-labelledby="add-board-heading">
+  <header class="modal-header">
+    <h2 class="modal-title" id="add-board-heading">Add New Board</h2>
+    <button type="button" class="modal-close" aria-label="Close" (click)="cancel()">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <path
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          d="m1 1 12 12M13 1 1 13"
+        />
+      </svg>
+    </button>
+  </header>
+
+  <form class="task-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="form-field">
+      <label class="form-label" for="board-name">Board Name</label>
+      <div class="list-row-field">
+        <input
+          id="board-name"
+          type="text"
+          class="form-control"
+          autocomplete="off"
+          placeholder="e.g. Web Design"
+          formControlName="name"
+          [class.is-invalid]="showError(form.controls.name)"
+          [attr.aria-invalid]="showError(form.controls.name)"
+        />
+        @if (showError(form.controls.name)) {
+          <span class="inline-error">{{ getErrorMessage(form.controls.name.errors) }}</span>
+        }
+      </div>
+    </div>
+
+    <!-- formArrayName connects this block to the "columns" FormArray; [formControlName]="i" picks one row. -->
+    <div
+      class="form-field"
+      role="group"
+      aria-labelledby="board-columns-label"
+      formArrayName="columns"
+    >
+      <p class="form-label" id="board-columns-label">Board Columns</p>
+
+      @for (control of form.controls.columns.controls; track control; let i = $index) {
+        <div class="list-row">
+          <div class="list-row-field">
+            <input
+              type="text"
+              class="form-control"
+              autocomplete="off"
+              [attr.aria-label]="'Column ' + (i + 1)"
+              [formControlName]="i"
+              [class.is-invalid]="showError(control)"
+              [attr.aria-invalid]="showError(control)"
+            />
+            @if (showError(control)) {
+              <span class="inline-error">{{ getErrorMessage(control.errors) }}</span>
+            }
+          </div>
+          <button
+            type="button"
+            class="remove-row"
+            [attr.aria-label]="'Remove column ' + (i + 1)"
+            (click)="removeColumn(i)"
+          >
+            <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="m12.7 0 2.1 2.1-5.3 5.4 5.3 5.3-2.1 2.1-5.3-5.3L2 15l-2-2.1 5.3-5.4L0 2.1 2.1 0l5.3 5.3z"
+              />
+            </svg>
+          </button>
+        </div>
+      }
+
+      <button type="button" class="button button-secondary" (click)="addColumn()">
+        + Add New Column
+      </button>
+    </div>
+
+    @if (submitError()) {
+      <p class="form-alert" role="alert">{{ submitError() }}</p>
+    }
+
+    <button type="submit" class="button">Create New Board</button>
+  </form>
+</section>

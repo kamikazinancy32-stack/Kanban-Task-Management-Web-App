@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { BoardService } from '../../data/board.service';
+import { provideKanbanState } from '../../store/boards/boards.providers';
 
 describe('EditTask (reactive form)', () => {
   let harness: RouterTestingHarness;
@@ -10,7 +11,9 @@ describe('EditTask (reactive form)', () => {
   let boardService: BoardService;
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [...provideKanbanState(), provideRouter(routes)],
+    });
     harness = await RouterTestingHarness.create();
     router = TestBed.inject(Router);
     boardService = TestBed.inject(BoardService);
@@ -42,7 +45,8 @@ describe('EditTask (reactive form)', () => {
   }
 
   function button(label: string): HTMLButtonElement {
-    const buttons = harness.routeNativeElement?.querySelectorAll<HTMLButtonElement>('.form-actions button') ?? [];
+    const buttons =
+      harness.routeNativeElement?.querySelectorAll<HTMLButtonElement>('.form-actions button') ?? [];
     return Array.from(buttons).find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
   }
 
@@ -50,7 +54,9 @@ describe('EditTask (reactive form)', () => {
     await harness.navigateByUrl('/boards/roadmap/tasks/3/edit');
 
     expect(query<HTMLInputElement>('#edit-title').value).toBe('Prototype mobile app navigation');
-    expect(query<HTMLTextAreaElement>('#edit-description').value).toContain('Test two navigation layouts');
+    expect(query<HTMLTextAreaElement>('#edit-description').value).toContain(
+      'Test two navigation layouts',
+    );
     expect(query<HTMLSelectElement>('#edit-status').value).toBe('doing');
     expect(query<HTMLSelectElement>('#edit-priority').value).toBe('medium');
     expect(query<HTMLInputElement>('#edit-due-date').value).toBe('2027-02-01');
@@ -89,7 +95,7 @@ describe('EditTask (reactive form)', () => {
     await setValue('#edit-title', '');
     await submit();
 
-    expect(errorMessages()).toEqual(['This field is required.']);
+    expect(errorMessages()).toEqual(["Can't be empty"]);
     expect(router.url).toBe('/boards/roadmap/tasks/3/edit');
     expect(boardService.getTask('roadmap', '3')?.title).toBe('Prototype mobile app navigation');
   });
@@ -109,7 +115,9 @@ describe('EditTask (reactive form)', () => {
       title: 'Prototype the mobile tab bar',
       status: 'done',
     });
-    expect(query('[aria-label="Done column"]').textContent).toContain('Prototype the mobile tab bar');
+    expect(query('[aria-label="Done column"]').textContent).toContain(
+      'Prototype the mobile tab bar',
+    );
     expect(query('[aria-label="Doing column"]').textContent).not.toContain('Prototype');
   });
 
@@ -125,7 +133,60 @@ describe('EditTask (reactive form)', () => {
     await submit();
 
     expect(router.url).toBe('/boards/platform-launch/tasks/7');
-    expect(boardService.getTask('platform-launch', '7')?.title).toBe('Configure production hosting and CDN');
+    expect(boardService.getTask('platform-launch', '7')?.title).toBe(
+      'Configure production hosting and CDN',
+    );
+  });
+
+  function subtaskValues(): string[] {
+    const inputs =
+      harness.routeNativeElement?.querySelectorAll<HTMLInputElement>(
+        'input[aria-label^="Subtask"]',
+      ) ?? [];
+    return Array.from(inputs, (input) => input.value);
+  }
+
+  async function clickButton(selector: string): Promise<void> {
+    query<HTMLButtonElement>(selector).click();
+    await harness.fixture.whenStable();
+  }
+
+  it('edits the subtask list (FormArray): rows can be added, removed and must not be empty', async () => {
+    await harness.navigateByUrl('/boards/roadmap/tasks/3/edit');
+    expect(subtaskValues()).toEqual([
+      'Build the tab bar version',
+      'Build the side menu version',
+      'Test both with five users',
+    ]);
+
+    await clickButton('[aria-label="Remove subtask 2"]');
+    await clickButton('.form-field .button-secondary'); // + Add New Subtask
+    await submit();
+
+    // The new row is empty, so nothing is saved yet.
+    expect(query('.inline-error').textContent).toContain("Can't be empty");
+    expect(router.url).toBe('/boards/roadmap/tasks/3/edit');
+
+    await setValue('[aria-label="Subtask 3"]', 'Share the results');
+    await submit();
+
+    expect(router.url).toBe('/boards/roadmap/tasks/3');
+    expect(boardService.getTask('roadmap', '3')?.subtasks).toEqual([
+      { title: 'Build the tab bar version', isCompleted: true },
+      { title: 'Test both with five users', isCompleted: false },
+      { title: 'Share the results', isCompleted: false },
+    ]);
+  });
+
+  it('"Discard changes" brings back removed subtask rows', async () => {
+    await harness.navigateByUrl('/boards/roadmap/tasks/3/edit');
+
+    await clickButton('[aria-label="Remove subtask 1"]');
+    button('Discard changes').click();
+    await harness.fixture.whenStable();
+
+    expect(subtaskValues().length).toBe(3);
+    expect(button('Discard changes').disabled).toBe(true);
   });
 
   it('"Discard changes" puts back the saved values', async () => {

@@ -45,7 +45,7 @@ describe('task validators', () => {
 
   it('turns validation errors into user-friendly messages', () => {
     expect(getErrorMessage(null)).toBe('');
-    expect(getErrorMessage({ required: true })).toBe('This field is required.');
+    expect(getErrorMessage({ required: true })).toBe("Can't be empty");
     expect(getErrorMessage({ minlength: { requiredLength: 3, actualLength: 1 } })).toBe(
       'Must be at least 3 characters.',
     );

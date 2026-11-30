@@ -5,7 +5,12 @@
     <h2 class="modal-title" id="add-task-heading">Add new task</h2>
     <button type="button" class="modal-close" aria-label="Close" (click)="cancel()">
       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-        <path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m1 1 12 12M13 1 1 13" />
+        <path
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          d="m1 1 12 12M13 1 1 13"
+        />
       </svg>
     </button>
   </header>
@@ -60,6 +65,52 @@
       }
     </div>
 
+    <div class="form-field" role="group" aria-labelledby="task-subtasks-label">
+      <p class="form-label" id="task-subtasks-label">Subtasks</p>
+
+      @for (subtask of task.subtasks; track subtask.id; let i = $index) {
+        <div class="list-row">
+          <div class="list-row-field">
+            <!-- Every ngModel in a form needs a unique name: "subtask-1", "subtask-2", ... -->
+            <input
+              type="text"
+              class="form-control"
+              autocomplete="off"
+              [name]="'subtask-' + subtask.id"
+              [placeholder]="subtaskPlaceholders[i] ?? ''"
+              [attr.aria-label]="'Subtask ' + (i + 1)"
+              [(ngModel)]="subtask.title"
+              #subtaskTitle="ngModel"
+              required
+              [pattern]="notBlankPattern"
+              [class.is-invalid]="showError(subtaskTitle, taskForm)"
+              [attr.aria-invalid]="showError(subtaskTitle, taskForm)"
+            />
+            @if (showError(subtaskTitle, taskForm)) {
+              <span class="inline-error">{{ getErrorMessage(subtaskTitle.errors) }}</span>
+            }
+          </div>
+          <button
+            type="button"
+            class="remove-row"
+            [attr.aria-label]="'Remove subtask ' + (i + 1)"
+            (click)="removeSubtask(i)"
+          >
+            <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="m12.7 0 2.1 2.1-5.3 5.4 5.3 5.3-2.1 2.1-5.3-5.3L2 15l-2-2.1 5.3-5.4L0 2.1 2.1 0l5.3 5.3z"
+              />
+            </svg>
+          </button>
+        </div>
+      }
+
+      <button type="button" class="button button-secondary" (click)="addSubtask()">
+        + Add New Subtask
+      </button>
+    </div>
+
     <div class="form-row">
       <div class="form-field">
         <label class="form-label" for="task-status">Status</label>
@@ -75,8 +126,8 @@
           [attr.aria-describedby]="showError(status, taskForm) ? 'task-status-error' : null"
         >
           <option value="" disabled>Choose a status</option>
-          @for (option of statusOptions; track option.status) {
-            <option [value]="option.status">{{ option.label }}</option>
+          @for (column of columns(); track column.id) {
+            <option [value]="column.id">{{ column.name }}</option>
           }
         </select>
         @if (showError(status, taskForm)) {
@@ -86,7 +137,13 @@
 
       <div class="form-field">
         <label class="form-label" for="task-priority">Priority</label>
-        <select id="task-priority" name="priority" class="select" [(ngModel)]="task.priority" required>
+        <select
+          id="task-priority"
+          name="priority"
+          class="select"
+          [(ngModel)]="task.priority"
+          required
+        >
           @for (option of priorityOptions; track option.value) {
             <option [value]="option.value">{{ option.label }}</option>
           }

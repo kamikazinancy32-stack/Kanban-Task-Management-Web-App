@@ -89,6 +89,11 @@
   color: var(--color-text);
 }
 
+.nav-link-create {
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
 /* Pushes the Settings link to the bottom of the navigation. */
 .nav-link-settings {
   margin-top: auto;

@@ -150,25 +150,13 @@ textarea {
   border-color: var(--color-primary);
 }
 
-/* ---------- Status dots (Todo / Doing / Done) ---------- */
+/* ---------- Column dots (the color is set per column in the template) ---------- */
 .status-dot {
   display: inline-block;
   flex-shrink: 0;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-}
-
-.status-todo {
-  background: var(--color-todo);
-}
-
-.status-doing {
-  background: var(--color-doing);
-}
-
-.status-done {
-  background: var(--color-done);
 }
 
 /* ---------- Priority badges ---------- */
@@ -320,6 +308,52 @@ textarea.form-control {
   color: var(--color-high);
   font-size: 0.75rem;
   font-weight: 500;
+}
+
+/* A list of inputs that can be added and removed (subtasks, board columns). */
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.list-row-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Leave room on the right for the "Can't be empty" message. */
+.list-row-field .form-control.is-invalid {
+  padding-right: 120px;
+}
+
+.inline-error {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  color: var(--color-high);
+  font-size: 0.8125rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.remove-row {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.remove-row:hover {
+  color: var(--color-high);
 }
 
 .form-alert {

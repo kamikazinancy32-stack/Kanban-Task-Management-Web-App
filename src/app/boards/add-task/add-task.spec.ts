@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { BoardService } from '../../data/board.service';
+import { provideKanbanState } from '../../store/boards/boards.providers';
 
 describe('AddTask (template-driven form)', () => {
   let harness: RouterTestingHarness;
@@ -10,7 +11,9 @@ describe('AddTask (template-driven form)', () => {
   let boardService: BoardService;
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [...provideKanbanState(), provideRouter(routes)],
+    });
     harness = await RouterTestingHarness.create();
     router = TestBed.inject(Router);
     boardService = TestBed.inject(BoardService);
@@ -46,20 +49,52 @@ describe('AddTask (template-driven form)', () => {
     return boardService.getBoard('roadmap')?.tasks.length ?? 0;
   }
 
+  function subtaskInputs(): HTMLInputElement[] {
+    const inputs =
+      harness.routeNativeElement?.querySelectorAll<HTMLInputElement>(
+        'input[aria-label^="Subtask"]',
+      ) ?? [];
+    return Array.from(inputs);
+  }
+
+  /** The "Can't be empty" messages shown inside the subtask rows. */
+  function inlineErrors(): string[] {
+    const errors = harness.routeNativeElement?.querySelectorAll('.inline-error') ?? [];
+    return Array.from(errors, (error) => error.textContent?.trim() ?? '');
+  }
+
+  async function clickButton(label: string): Promise<void> {
+    query<HTMLButtonElement>(`button[aria-label="${label}"]`).click();
+    await harness.fixture.whenStable();
+  }
+
   it('opens an empty form for /tasks/new (not a task called "new")', () => {
     expect(query('#add-task-heading').textContent).toContain('Add new task');
     expect(query<HTMLInputElement>('#task-title').value).toBe('');
     expect(query<HTMLSelectElement>('#task-status').value).toBe('');
     expect(query<HTMLSelectElement>('#task-priority').value).toBe('medium');
+    expect(subtaskInputs().map((input) => input.value)).toEqual(['', '']);
     expect(errorMessages()).toEqual([]);
   });
 
   it('shows required-field errors after a submit attempt and creates nothing', async () => {
     await submit();
 
-    expect(errorMessages()).toEqual(['This field is required.', 'This field is required.']);
+    expect(errorMessages()).toEqual(["Can't be empty", "Can't be empty"]);
+    expect(inlineErrors()).toEqual(["Can't be empty", "Can't be empty"]);
     expect(roadmapTaskCount()).toBe(4);
     expect(router.url).toBe('/boards/roadmap/tasks/new');
+  });
+
+  it('adds and removes subtask rows', async () => {
+    query<HTMLButtonElement>('.form-field .button-secondary').click();
+    await harness.fixture.whenStable();
+    expect(subtaskInputs().length).toBe(3);
+
+    await setValue('[aria-label="Subtask 2"]', 'Keep me');
+    await clickButton('Remove subtask 1');
+
+    expect(subtaskInputs().map((input) => input.value)).toEqual(['Keep me', '']);
   });
 
   it('shows an error after leaving the title field with a title that is too short', async () => {
@@ -71,7 +106,7 @@ describe('AddTask (template-driven form)', () => {
   it('rejects a title made only of spaces', async () => {
     await setValue('#task-title', '     ');
 
-    expect(errorMessages()).toEqual(["Can't be only spaces."]);
+    expect(errorMessages()).toEqual(["Can't be empty"]);
   });
 
   it('rejects a title that already exists on this board (custom validator)', async () => {
@@ -94,6 +129,8 @@ describe('AddTask (template-driven form)', () => {
     await setValue('#task-status', 'doing');
     await setValue('#task-priority', 'high');
     await setValue('#task-due-date', '2999-01-01');
+    await setValue('[aria-label="Subtask 1"]', 'List the endpoints');
+    await clickButton('Remove subtask 2');
     await submit();
 
     expect(confirmSpy).not.toHaveBeenCalled();
@@ -103,6 +140,7 @@ describe('AddTask (template-driven form)', () => {
       status: 'doing',
       priority: 'high',
       dueDate: '2999-01-01',
+      subtasks: [{ title: 'List the endpoints', isCompleted: false }],
     });
     expect(query('[aria-label="Doing column"]').textContent).toContain('Write the API docs');
   });

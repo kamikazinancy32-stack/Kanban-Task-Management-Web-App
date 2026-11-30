@@ -16,18 +16,18 @@ export class Settings implements HasUnsavedChanges {
   protected readonly priorityOptions = PRIORITY_FILTERS;
 
   /** The value in the form. It only reaches SettingsService when the user saves. */
-  protected readonly selectedPriority = signal(this.settings.defaultPriority());
+  protected readonly selectedPriority = signal(this.settings.getDefaultPriority());
 
   /** Called by unsavedChangesGuard before the user leaves this page. */
   hasUnsavedChanges(): boolean {
-    return this.selectedPriority() !== this.settings.defaultPriority();
+    return this.selectedPriority() !== this.settings.getDefaultPriority();
   }
 
   protected save(): void {
-    this.settings.defaultPriority.set(this.selectedPriority());
+    this.settings.setDefaultPriority(this.selectedPriority());
   }
 
   protected discardChanges(): void {
-    this.selectedPriority.set(this.settings.defaultPriority());
+    this.selectedPriority.set(this.settings.getDefaultPriority());
   }
 }

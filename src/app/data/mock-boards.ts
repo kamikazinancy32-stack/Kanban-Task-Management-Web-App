@@ -1,9 +1,17 @@
-import { Board } from './models';
+import { Board, Column } from './models';
+
+/** The three columns every starting board uses. Task "status" values point at these ids. */
+const STARTING_COLUMNS: Column[] = [
+  { id: 'todo', name: 'Todo' },
+  { id: 'doing', name: 'Doing' },
+  { id: 'done', name: 'Done' },
+];
 
 export const MOCK_BOARDS: Board[] = [
   {
     id: 'platform-launch',
     name: 'Platform Launch',
+    columns: STARTING_COLUMNS,
     tasks: [
       {
         id: '1',
@@ -122,6 +130,7 @@ export const MOCK_BOARDS: Board[] = [
   {
     id: 'marketing-plan',
     name: 'Marketing Plan',
+    columns: STARTING_COLUMNS,
     tasks: [
       {
         id: '1',
@@ -185,6 +194,7 @@ export const MOCK_BOARDS: Board[] = [
   {
     id: 'roadmap',
     name: 'Roadmap',
+    columns: STARTING_COLUMNS,
     tasks: [
       {
         id: '1',

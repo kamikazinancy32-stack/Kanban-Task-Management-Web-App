@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 import { PriorityFilter } from './models';
 
 /**
@@ -7,6 +8,16 @@ import { PriorityFilter } from './models';
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
-  /** Used by the board page when the URL has no `?priority=` query parameter. */
-  readonly defaultPriority = signal<PriorityFilter>('all');
+  private readonly defaultPrioritySubject = new BehaviorSubject<PriorityFilter>('all');
+
+  /** Shared settings stream for pages that need to react when the preference changes. */
+  readonly defaultPriority$ = this.defaultPrioritySubject.asObservable();
+
+  getDefaultPriority(): PriorityFilter {
+    return this.defaultPrioritySubject.value;
+  }
+
+  setDefaultPriority(priority: PriorityFilter): void {
+    this.defaultPrioritySubject.next(priority);
+  }
 }

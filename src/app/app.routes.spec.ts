@@ -4,6 +4,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { SettingsService } from './data/settings.service';
 import { Settings } from './settings/settings';
+import { provideKanbanState } from './store/boards/boards.providers';
+import { BoardService } from './data/board.service';
 
 /**
  * Routing tests: each test navigates to a URL using the real route config
@@ -14,9 +16,23 @@ describe('App routes', () => {
   let router: Router;
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [...provideKanbanState(), provideRouter(routes)],
+    });
     harness = await RouterTestingHarness.create();
     router = TestBed.inject(Router);
+  });
+
+  it('deletes a task through the effect and returns to the board', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await harness.navigateByUrl('/boards/roadmap/tasks/3');
+
+    harness.routeNativeElement?.querySelector<HTMLButtonElement>('.delete-button')?.click();
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe('/boards/roadmap');
+    expect(TestBed.inject(BoardService).getTask('roadmap', '3')).toBeUndefined();
+    expect(taskTitles()).not.toContain('Prototype mobile app navigation');
   });
 
   /** Text of the page currently displayed by the router. */
@@ -49,7 +65,9 @@ describe('App routes', () => {
     await harness.navigateByUrl('/boards/roadmap');
     await harness.navigateByUrl('/boards/marketing-plan');
 
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Marketing Plan');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Marketing Plan',
+    );
   });
 
   it('redirects an unknown board id to the not-found page (CanActivate guard)', async () => {
@@ -86,7 +104,8 @@ describe('App routes', () => {
   it('closes the task modal by navigating back to the board, keeping the query parameters', async () => {
     await harness.navigateByUrl('/boards/platform-launch/tasks/4?priority=high');
 
-    const closeButton = harness.routeNativeElement?.querySelector<HTMLButtonElement>('.modal-close');
+    const closeButton =
+      harness.routeNativeElement?.querySelector<HTMLButtonElement>('.modal-close');
     closeButton?.click();
     await harness.fixture.whenStable();
 
@@ -117,7 +136,7 @@ describe('App routes', () => {
   });
 
   it('uses the saved default priority only when the URL has no ?priority', async () => {
-    TestBed.inject(SettingsService).defaultPriority.set('low');
+    TestBed.inject(SettingsService).setDefaultPriority('low');
 
     await harness.navigateByUrl('/boards/platform-launch');
     expect(taskTitles()).toEqual(['Write the launch announcement', 'Create the brand style guide']);

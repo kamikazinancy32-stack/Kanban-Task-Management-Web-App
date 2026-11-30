@@ -1,10 +1,17 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
-import { BoardService } from '../../data/board.service';
-import { countCompletedSubtasks, getStatusLabel } from '../../data/models';
+import { Actions, ofType } from '@ngrx/effects';
+import { Store } from '@ngrx/store';
+import { filter, map } from 'rxjs';
+import { countCompletedSubtasks, getColumnColor } from '../../data/models';
+import {
+  deleteTask,
+  deleteTaskFailure,
+  deleteTaskSuccess,
+} from '../../store/boards/boards.actions';
+import { selectAllBoards } from '../../store/boards/boards.selectors';
 
 @Component({
   selector: 'app-task-detail',
@@ -19,10 +26,12 @@ import { countCompletedSubtasks, getStatusLabel } from '../../data/models';
 export class TaskDetail {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly boardService = inject(BoardService);
+  private readonly store = inject(Store);
+  private readonly actions = inject(Actions);
+  private readonly boards = this.store.selectSignal(selectAllBoards);
 
   protected readonly countCompletedSubtasks = countCompletedSubtasks;
-  protected readonly getStatusLabel = getStatusLabel;
+  protected readonly deleteError = signal('');
 
   // :boardId belongs to the parent route (BoardDetail), :taskId to this child route.
   private readonly boardId = toSignal(
@@ -36,8 +45,40 @@ export class TaskDetail {
   );
 
   protected readonly task = computed(() =>
-    this.boardService.getTask(this.boardId(), this.taskId()),
+    this.boards()
+      .find((board) => board.id === this.boardId())
+      ?.tasks.find((task) => task.id === this.taskId()),
   );
+
+  /** The column the task is in, with its name and dot color. */
+  protected readonly column = computed(() => {
+    const columns = this.boards().find((board) => board.id === this.boardId())?.columns ?? [];
+    const index = columns.findIndex((column) => column.id === this.task()?.status);
+    return index === -1 ? undefined : { name: columns[index].name, color: getColumnColor(index) };
+  });
+
+  constructor() {
+    this.actions
+      .pipe(
+        ofType(deleteTaskSuccess),
+        filter(({ boardId, taskId }) => boardId === this.boardId() && taskId === this.taskId()),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.close());
+
+    this.actions
+      .pipe(ofType(deleteTaskFailure), takeUntilDestroyed())
+      .subscribe(({ error }) => this.deleteError.set(error));
+  }
+
+  delete(): void {
+    const task = this.task();
+    if (!task || !window.confirm(`Delete "${task.title}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    this.store.dispatch(deleteTask({ boardId: this.boardId(), taskId: task.id }));
+  }
 
   /** Closes the modal by navigating back to the parent board route, keeping any ?priority filter. */
   close(): void {

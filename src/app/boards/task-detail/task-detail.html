@@ -5,7 +5,12 @@
     <h2 class="modal-title" id="task-dialog-title">{{ task()?.title ?? 'Task not found' }}</h2>
     <button type="button" class="modal-close" aria-label="Close task details" (click)="close()">
       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-        <path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m1 1 12 12M13 1 1 13" />
+        <path
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          d="m1 1 12 12M13 1 1 13"
+        />
       </svg>
     </button>
   </header>
@@ -21,12 +26,17 @@
           Subtasks ({{ countCompletedSubtasks(task) }} of {{ task.subtasks.length }})
         </h3>
         <ul class="subtasks">
-          @for (subtask of task.subtasks; track subtask.title) {
+          @for (subtask of task.subtasks; track $index) {
             <li class="subtask" [class.completed]="subtask.isCompleted">
               <span class="check" aria-hidden="true">
                 @if (subtask.isCompleted) {
                   <svg width="10" height="8" viewBox="0 0 10 8">
-                    <path fill="none" stroke="currentColor" stroke-width="2" d="m1.3 3.7 2.4 2.4L8.8 1" />
+                    <path
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      d="m1.3 3.7 2.4 2.4L8.8 1"
+                    />
                   </svg>
                 }
               </span>
@@ -44,8 +54,8 @@
       <div>
         <dt class="section-label">Status</dt>
         <dd class="detail-value">
-          <span class="status-dot status-{{ task.status }}"></span>
-          {{ getStatusLabel(task.status) }}
+          <span class="status-dot" [style.background]="column()?.color"></span>
+          {{ column()?.name ?? task.status }}
         </dd>
       </div>
       <div>
@@ -56,12 +66,20 @@
       </div>
       <div>
         <dt class="section-label">Due date</dt>
-        <dd class="detail-value">{{ task.dueDate ? (task.dueDate | date: 'mediumDate') : 'None' }}</dd>
+        <dd class="detail-value">
+          {{ task.dueDate ? (task.dueDate | date: 'mediumDate') : 'None' }}
+        </dd>
       </div>
     </dl>
 
     <!-- Relative link: from tasks/:taskId it opens tasks/:taskId/edit -->
-    <a class="button edit-link" routerLink="edit" queryParamsHandling="preserve">Edit task</a>
+    @if (deleteError(); as error) {
+      <p role="alert">{{ error }}</p>
+    }
+    <div class="task-actions">
+      <a class="button edit-link" routerLink="edit" queryParamsHandling="preserve">Edit task</a>
+      <button type="button" class="button delete-button" (click)="delete()">Delete task</button>
+    </div>
   } @else {
     <p class="description">
       This board has no task with that ID. It may have been removed, or the link might be wrong.
