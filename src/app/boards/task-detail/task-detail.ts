@@ -11,7 +11,7 @@ import {
   deleteTaskFailure,
   deleteTaskSuccess,
 } from '../../store/boards/boards.actions';
-import { selectAllBoards } from '../../store/boards/boards.selectors';
+import { selectAllBoards, selectBoardsLoading } from '../../store/boards/boards.selectors';
 
 @Component({
   selector: 'app-task-detail',
@@ -32,6 +32,7 @@ export class TaskDetail {
 
   protected readonly countCompletedSubtasks = countCompletedSubtasks;
   protected readonly deleteError = signal('');
+  protected readonly deleting = this.store.selectSignal(selectBoardsLoading);
 
   // :boardId belongs to the parent route (BoardDetail), :taskId to this child route.
   private readonly boardId = toSignal(

@@ -9,6 +9,7 @@ import { Priority, PRIORITY_OPTIONS } from '../../data/models';
 import { HasUnsavedChanges } from '../../shared/unsaved-changes.guard';
 import { addTask, addTaskFailure, addTaskSuccess } from '../../store/boards/boards.actions';
 import { selectBoardById } from '../../store/boards/boards.selectors';
+import { selectBoardsLoading } from '../../store/boards/boards.selectors';
 import {
   DESCRIPTION_MAX_LENGTH,
   getErrorMessage,
@@ -46,6 +47,7 @@ export class AddTask implements HasUnsavedChanges {
 
   /** The Status dropdown lists this board's columns. */
   protected readonly board = this.store.selectSignal(selectBoardById(this.boardId));
+  protected readonly saving = this.store.selectSignal(selectBoardsLoading);
   protected readonly columns = computed(() => this.board()?.columns ?? []);
   protected readonly priorityOptions = PRIORITY_OPTIONS;
   protected readonly titleMinLength = TITLE_MIN_LENGTH;

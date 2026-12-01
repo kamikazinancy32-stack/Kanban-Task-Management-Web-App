@@ -2,8 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
-import { BoardService } from '../../data/board.service';
 import { provideKanbanState } from '../../store/boards/boards.providers';
+import { selectAllBoards, selectBoardById } from '../../store/boards/boards.selectors';
+import { provideMockApi } from '../../../testing/mock-api.providers';
+import { Store } from '@ngrx/store';
 
 /**
  * The Add Board modal lives in the app shell's named "modal" outlet,
@@ -12,19 +14,19 @@ import { provideKanbanState } from '../../store/boards/boards.providers';
 describe('AddBoard (named outlet modal)', () => {
   let fixture: ComponentFixture<App>;
   let router: Router;
-  let boardService: BoardService;
+  let store: Store;
 
   beforeEach(async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {}); // hide navigation logs in test output
 
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [...provideKanbanState(), provideRouter(routes)],
+      providers: [...provideKanbanState(), ...provideMockApi(), provideRouter(routes)],
     }).compileComponents();
 
     fixture = TestBed.createComponent(App);
     router = TestBed.inject(Router);
-    boardService = TestBed.inject(BoardService);
+    store = TestBed.inject(Store);
 
     await router.navigateByUrl('/boards/roadmap');
     await fixture.whenStable();
@@ -86,7 +88,7 @@ describe('AddBoard (named outlet modal)', () => {
       "Can't be empty",
       "Can't be empty",
     ]);
-    expect(boardService.getBoards().length).toBe(3);
+    expect(store.selectSignal(selectAllBoards)().length).toBe(3);
     expect(router.url).toBe('/boards/roadmap(modal:new-board)');
   });
 
@@ -102,7 +104,7 @@ describe('AddBoard (named outlet modal)', () => {
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(router.url).toBe('/boards/web-design');
     expect(query('[role="dialog"]')).toBeNull();
-    expect(boardService.getBoard('web-design')).toEqual({
+    expect(store.selectSignal(selectBoardById('web-design'))()).toEqual({
       id: 'web-design',
       name: 'Web Design',
       columns: [

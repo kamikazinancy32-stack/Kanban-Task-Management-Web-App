@@ -1,111 +1,79 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { BoardService } from './board.service';
-import { MOCK_BOARDS } from './mock-boards';
-import { TaskFormValue } from './models';
+import { apiMetadataInterceptor } from './api-metadata.interceptor';
+import { API_ENDPOINTS } from './api-config';
+import { BoardService, BoardRecord } from './board.service';
 
-describe('BoardService', () => {
+describe('BoardService HTTP API', () => {
   let service: BoardService;
-
-  const formValue: TaskFormValue = {
-    title: '  Write the API docs  ',
-    description: 'Document every endpoint.',
-    status: 'doing',
-    priority: 'high',
-    dueDate: '',
-    subtasks: [' List the endpoints ', 'Write examples'],
-  };
+  let http: HttpTestingController;
 
   beforeEach(() => {
-    service = TestBed.inject(BoardService);
-  });
-
-  it('adds a task with the next id, trimmed text and unchecked subtasks', () => {
-    const task = service.addTask('roadmap', formValue);
-
-    expect(task).toEqual({
-      id: '5',
-      title: 'Write the API docs',
-      description: 'Document every endpoint.',
-      status: 'doing',
-      priority: 'high',
-      dueDate: undefined,
-      subtasks: [
-        { title: 'List the endpoints', isCompleted: false },
-        { title: 'Write examples', isCompleted: false },
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([apiMetadataInterceptor])),
+        provideHttpClientTesting(),
       ],
     });
-    expect(service.getBoard('roadmap')?.tasks.length).toBe(5);
+    service = TestBed.inject(BoardService);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('updates only the edited task, keeping its id', () => {
-    const before = service.getTask('roadmap', '3');
+  afterEach(() => http.verify());
 
-    service.updateTask('roadmap', '3', {
-      ...formValue,
-      dueDate: '2030-05-01',
-      subtasks: before!.subtasks.map((subtask) => subtask.title),
-    });
+  it('loads typed board records and sends the metadata header', () => {
+    let response: BoardRecord[] | undefined;
+    service.getBoards().subscribe((boards) => (response = boards));
 
-    const after = service.getTask('roadmap', '3');
-    expect(after?.title).toBe('Write the API docs');
-    expect(after?.dueDate).toBe('2030-05-01');
-    expect(after?.subtasks).toEqual(before?.subtasks);
-    expect(service.getBoard('roadmap')?.tasks.length).toBe(4);
-    expect(service.getTask('roadmap', '1')?.title).toBe('Collect feature requests from support');
+    const request = http.expectOne(API_ENDPOINTS.boards);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.headers.get('X-Client-Application')).toBe('kanban-task-management');
+    request.flush([{ id: 'roadmap', name: 'Roadmap', columns: [] }]);
+
+    expect(response).toEqual([{ id: 'roadmap', name: 'Roadmap', columns: [] }]);
   });
 
-  it('keeps the checked state of unchanged subtasks and adds new ones unchecked', () => {
-    // Task 3 starts with "Build the tab bar version" checked and two unchecked subtasks.
-    service.updateTask('roadmap', '3', {
-      ...formValue,
-      subtasks: ['Build the tab bar version', 'Write a test plan'],
-    });
+  it('creates a normalized board after checking for a unique board id', () => {
+    let response: BoardRecord | undefined;
+    service
+      .createBoard({ name: ' Roadmap ', columns: ['Next Up', 'Next up!'] })
+      .subscribe((board) => (response = board));
 
-    expect(service.getTask('roadmap', '3')?.subtasks).toEqual([
-      { title: 'Build the tab bar version', isCompleted: true },
-      { title: 'Write a test plan', isCompleted: false },
+    http.expectOne(API_ENDPOINTS.boards).flush([
+      { id: 'roadmap', name: 'Roadmap', columns: [] },
     ]);
-  });
 
-  it('adds a board with URL-friendly ids that never clash', () => {
-    const board = service.addBoard({
-      name: ' Roadmap ',
-      columns: ['Next Up', 'Next up!', ' Later '],
+    const request = http.expectOne(API_ENDPOINTS.boards);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      id: 'roadmap-2',
+      name: 'Roadmap',
+      columns: [
+        { id: 'next-up', name: 'Next Up' },
+        { id: 'next-up-2', name: 'Next up!' },
+      ],
     });
+    request.flush(request.request.body);
 
-    // "roadmap" is already used by an existing board.
-    expect(board.id).toBe('roadmap-2');
-    expect(board.name).toBe('Roadmap');
-    expect(board.columns).toEqual([
-      { id: 'next-up', name: 'Next Up' },
-      { id: 'next-up-2', name: 'Next up!' },
-      { id: 'later', name: 'Later' },
-    ]);
-    expect(board.tasks).toEqual([]);
-    expect(service.getBoards().at(-1)).toBe(board);
+    expect(response?.id).toBe('roadmap-2');
   });
 
-  it('returns undefined for an unknown board or task', () => {
-    expect(service.addTask('unknown-board', formValue)).toBeUndefined();
-    expect(service.updateTask('roadmap', '999', formValue)).toBeUndefined();
-  });
+  it('updates and deletes a board using its resource URL', () => {
+    const board: BoardRecord = {
+      id: 'roadmap',
+      name: 'Product Roadmap',
+      columns: [{ id: 'todo', name: 'Todo' }],
+    };
+    service.updateBoard(board).subscribe();
 
-  it('deletes only the requested task', () => {
-    expect(service.deleteTask('roadmap', '3')).toBe(true);
-    expect(service.getTask('roadmap', '3')).toBeUndefined();
-    expect(service.getBoard('roadmap')?.tasks.length).toBe(3);
-    expect(service.deleteTask('roadmap', '3')).toBe(false);
-  });
+    const update = http.expectOne(API_ENDPOINTS.board('roadmap'));
+    expect(update.request.method).toBe('PUT');
+    update.flush(board);
 
-  it('checks for duplicate titles on one board, optionally excluding a task', () => {
-    expect(service.isTitleTaken('roadmap', ' publish THE public roadmap page ')).toBe(true);
-    expect(service.isTitleTaken('roadmap', 'Publish the public roadmap page', '4')).toBe(false);
-    expect(service.isTitleTaken('marketing-plan', 'Publish the public roadmap page')).toBe(false);
-  });
-
-  it('never changes the original mock data', () => {
-    service.addTask('roadmap', formValue);
-
-    expect(MOCK_BOARDS.find((board) => board.id === 'roadmap')?.tasks.length).toBe(4);
+    service.deleteBoard('roadmap').subscribe();
+    const deletion = http.expectOne(API_ENDPOINTS.board('roadmap'));
+    expect(deletion.request.method).toBe('DELETE');
+    deletion.flush(null);
   });
 });

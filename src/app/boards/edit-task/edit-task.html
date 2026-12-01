@@ -167,7 +167,9 @@
       >
         Discard changes
       </button>
-      <button type="submit" class="button">Save changes</button>
+      <button type="submit" class="button" [disabled]="saving()">
+        {{ saving() ? 'Saving...' : 'Save changes' }}
+      </button>
     </div>
   </form>
 </section>

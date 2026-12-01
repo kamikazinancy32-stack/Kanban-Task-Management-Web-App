@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
 import { provideKanbanState } from './store/boards/boards.providers';
+import { provideMockApi } from '../testing/mock-api.providers';
 
 /** Tests for the app shell: the sidebar navigation and its active links. */
 describe('App', () => {
@@ -11,7 +12,7 @@ describe('App', () => {
 
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [...provideKanbanState(), provideRouter(routes)],
+      providers: [...provideKanbanState(), ...provideMockApi(), provideRouter(routes)],
     }).compileComponents();
   });
 

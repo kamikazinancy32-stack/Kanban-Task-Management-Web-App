@@ -1,22 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Store } from '@ngrx/store';
 import { routes } from '../../app.routes';
-import { BoardService } from '../../data/board.service';
 import { provideKanbanState } from '../../store/boards/boards.providers';
+import { selectBoardById, selectTaskById } from '../../store/boards/boards.selectors';
+import { provideMockApi } from '../../../testing/mock-api.providers';
 
 describe('EditTask (reactive form)', () => {
   let harness: RouterTestingHarness;
   let router: Router;
-  let boardService: BoardService;
+  let store: Store;
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [...provideKanbanState(), provideRouter(routes)],
+      providers: [...provideKanbanState(), ...provideMockApi(), provideRouter(routes)],
     });
     harness = await RouterTestingHarness.create();
     router = TestBed.inject(Router);
-    boardService = TestBed.inject(BoardService);
+    store = TestBed.inject(Store);
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -97,7 +99,9 @@ describe('EditTask (reactive form)', () => {
 
     expect(errorMessages()).toEqual(["Can't be empty"]);
     expect(router.url).toBe('/boards/roadmap/tasks/3/edit');
-    expect(boardService.getTask('roadmap', '3')?.title).toBe('Prototype mobile app navigation');
+    expect(store.selectSignal(selectTaskById('roadmap', '3'))()?.title).toBe(
+      'Prototype mobile app navigation',
+    );
   });
 
   it('updates the existing task without duplicating it, and shows it in its new column', async () => {
@@ -110,8 +114,8 @@ describe('EditTask (reactive form)', () => {
 
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(router.url).toBe('/boards/roadmap/tasks/3');
-    expect(boardService.getBoard('roadmap')?.tasks.length).toBe(4);
-    expect(boardService.getTask('roadmap', '3')).toMatchObject({
+    expect(store.selectSignal(selectBoardById('roadmap'))()?.tasks.length).toBe(4);
+    expect(store.selectSignal(selectTaskById('roadmap', '3'))()).toMatchObject({
       title: 'Prototype the mobile tab bar',
       status: 'done',
     });
@@ -133,7 +137,7 @@ describe('EditTask (reactive form)', () => {
     await submit();
 
     expect(router.url).toBe('/boards/platform-launch/tasks/7');
-    expect(boardService.getTask('platform-launch', '7')?.title).toBe(
+    expect(store.selectSignal(selectTaskById('platform-launch', '7'))()?.title).toBe(
       'Configure production hosting and CDN',
     );
   });
@@ -171,7 +175,7 @@ describe('EditTask (reactive form)', () => {
     await submit();
 
     expect(router.url).toBe('/boards/roadmap/tasks/3');
-    expect(boardService.getTask('roadmap', '3')?.subtasks).toEqual([
+    expect(store.selectSignal(selectTaskById('roadmap', '3'))()?.subtasks).toEqual([
       { title: 'Build the tab bar version', isCompleted: true },
       { title: 'Test both with five users', isCompleted: false },
       { title: 'Share the results', isCompleted: false },
@@ -213,6 +217,8 @@ describe('EditTask (reactive form)', () => {
     button('Cancel').click();
     await harness.fixture.whenStable();
     expect(router.url).toBe('/boards/roadmap');
-    expect(boardService.getTask('roadmap', '3')?.title).toBe('Prototype mobile app navigation');
+    expect(store.selectSignal(selectTaskById('roadmap', '3'))()?.title).toBe(
+      'Prototype mobile app navigation',
+    );
   });
 });

@@ -4,6 +4,7 @@
   }
   @if (error(); as error) {
     <p role="alert">{{ error }}</p>
+    <button type="button" class="button button-secondary" (click)="retry()">Retry</button>
   }
 
   <header class="page-header">

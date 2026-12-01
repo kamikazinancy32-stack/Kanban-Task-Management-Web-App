@@ -4,6 +4,7 @@ import {
   isDevMode,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
 import {
   provideRouter,
@@ -12,11 +13,13 @@ import {
   withNavigationErrorHandler,
 } from '@angular/router';
 import { routes } from './app.routes';
+import { apiMetadataInterceptor } from './data/api-metadata.interceptor';
 import { provideKanbanState } from './store/boards/boards.providers';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    provideHttpClient(withInterceptors([apiMetadataInterceptor])),
     ...provideKanbanState(),
     ...(isDevMode() ? [provideStoreDevtools({ maxAge: 25 })] : []),
     provideRouter(

@@ -12,7 +12,8 @@ import {
   PriorityFilter,
 } from '../../data/models';
 import { SettingsService } from '../../data/settings.service';
-import { loadTasks, selectBoard } from '../../store/boards/boards.actions';
+import { loadBoards, selectBoard } from '../../store/boards/boards.actions';
+import { loadTasksIfNeeded } from '../../store/boards/ensure-boards-loaded';
 import {
   selectBoardsError,
   selectBoardsLoading,
@@ -83,7 +84,7 @@ export class BoardDetail {
       )
       .subscribe((boardId) => {
         this.store.dispatch(selectBoard({ boardId }));
-        this.store.dispatch(loadTasks({ boardId }));
+        loadTasksIfNeeded(this.store, boardId);
       });
   }
 
@@ -94,5 +95,9 @@ export class BoardDetail {
       queryParams: { priority },
       queryParamsHandling: 'merge',
     });
+  }
+
+  protected retry(): void {
+    this.store.dispatch(loadBoards());
   }
 }

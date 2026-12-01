@@ -1,135 +1,141 @@
-# Kanban Task Management
+# FEM16: State Management
 
-A task management application built with **Angular 22**. Organize work into boards, manage tasks, track progress, and move tasks through custom statuses.
+This Kanban Task Management application was first updated for **FEM16: State Management** and then extended for **FEM17: HTTP & APIs**. It is an existing Angular application: the UI, routes, forms, and NgRx feature have been retained while its data layer now uses a local REST API.
 
-This project was updated for **FEM16: State Management**. Board and task state now flows through NgRx, while a `BehaviorSubject` demonstrates service-based state for the default priority preference.
+## Project Overview
 
-## Features
+Organize work into boards, manage tasks, track progress, and move tasks through board-specific statuses. The application includes board summaries, task details, task creation and editing, priority filters, Settings, responsive layouts, and routed modal forms.
 
-- Boards overview with task counts and progress summaries.
-- Board columns and task cards with priority, due date, and subtask information.
-- Create boards and tasks, edit tasks, and delete tasks.
-- Filter tasks by priority; save a default priority in Settings.
-- Task details and forms displayed as routed modals.
-- Responsive layout, sidebar navigation, not-found handling, and unsaved-change protection.
+## FEM16: State Management
 
-## FEM16 State Management Upgrade
+The application separates shared domain data from temporary UI and preference state:
 
-The app's board and task screens use the NgRx Store as their UI-facing state source. This separates user intent, data operations, state updates, and state selection.
+| State approach                         | Responsibility                                                              |
+| -------------------------------------- | --------------------------------------------------------------------------- |
+| NgRx Store                             | Shared boards and tasks, selected board, loading status, and request errors |
+| `BehaviorSubject` in `SettingsService` | Shared default-priority preference                                          |
+| Component state                        | Short-lived form values, validation, modal visibility, and feedback         |
 
-### Key changes
+This hybrid approach keeps cross-route board/task data in one predictable source of truth, while avoiding the overhead of putting every presentation detail into the Store.
 
-- **Store:** central state for boards, tasks, the selected board, loading status, and errors.
-- **Actions:** describe loading, creating boards, adding/updating/deleting tasks, selecting a board, and success/failure outcomes.
-- **Reducers:** apply immutable state transitions.
-- **Effects:** call the existing `BoardService` adapter and dispatch success or failure actions.
-- **Selectors:** provide boards, tasks, selected-board data, task counts, loading/error status, and board summaries.
-- **BehaviorSubject:** `SettingsService` shares the default priority filter through an observable.
-- **DevTools and runtime checks:** Redux DevTools are enabled in development; NgRx immutability checks are enabled.
+### NgRx architecture
 
-### State ownership
+The standalone NgRx feature is under `src/app/store/boards/`:
 
-| Approach          | Responsibility                                                  |
-| ----------------- | --------------------------------------------------------------- |
-| NgRx Store        | Shared board/task data, selected board, loading and error state |
-| `BehaviorSubject` | Shared default priority preference in `SettingsService`         |
-| Component state   | Temporary form values, validation, modal/presentation state     |
+| File                      | Responsibility                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `boards.actions.ts`       | Describes board/task load, CRUD, selection, and success/failure events          |
+| `boards.reducer.ts`       | Applies immutable updates and tracks pending requests, loaded tasks, and errors |
+| `boards.effects.ts`       | Performs asynchronous work through `BoardService` and `TaskService`             |
+| `boards.selectors.ts`     | Selects boards/tasks, the selected board, loading/errors, and derived summaries |
+| `boards.state.ts`         | Types and initializes the board feature state                                   |
+| `boards.providers.ts`     | Registers the reducer, Effects, and NgRx runtime checks                         |
+| `ensure-boards-loaded.ts` | Ensures board data is loaded before routed screens need it                      |
 
-This hybrid keeps cross-route domain data centralized while leaving short-lived UI state close to the component that owns it.
+`app.config.ts` registers the feature providers and enables Store DevTools only in development. Runtime immutability checks are enabled. Reducers return new state objects and arrays; they do not mutate existing state.
 
-### NgRx data flow
+### `SettingsService` and `BehaviorSubject`
 
-1. A component dispatches an action describing an event.
-2. An Effect performs the data operation through `BoardService`.
-3. The Effect dispatches a success or failure action.
-4. The reducer updates the Store immutably.
-5. Selectors derive the data components need.
-6. Components react to selector values and render the updated state.
+`SettingsService` owns the default-priority preference, not the board/task records. It stores the current preference in a `BehaviorSubject`, exposes a read-only observable via `asObservable()`, and provides a setter for updates. Components can observe the current preference and react to changes without copying board/task state into a second service-owned store.
 
-#### Example: adding a task
+## FEM17: HTTP & APIs
 
-When the Add Task form is submitted, `AddTask.save()` dispatches `addTask` with the board ID and form value. The `addTask$` effect calls `BoardService.addTask()` and emits `addTaskSuccess` or `addTaskFailure`. On success, the reducer adds the task to the matching board. The form reacts to the success action and navigates to the new task details; `BoardDetail` reads the updated board/tasks selectors and displays the card in the status column matching its task.
+There was no backend configured in the project. FEM17 adds **JSON Server 0.17** as a local mock REST API. It is useful for exercising real HTTP requests and NgRx Effects, but it is not a deployed backend and does not provide permanent server-side storage.
 
-## NgRx Feature Structure
+### HTTP configuration and API data
 
-```text
-src/app/store/boards/
-├── boards.actions.ts
-├── boards.effects.ts
-├── boards.providers.ts
-├── boards.reducer.spec.ts
-├── boards.reducer.ts
-├── boards.selectors.ts
-├── boards.state.ts
-└── ensure-boards-loaded.ts
-```
+- `app.config.ts` registers Angular `HttpClient` with `provideHttpClient()` and the metadata interceptor.
+- `src/environments/environment.ts` points development requests at `http://localhost:3000`.
+- `src/environments/environment.production.ts` intentionally has an empty API base URL; no public API URL is configured.
+- `src/app/data/api-config.ts` centralizes the `/boards` and `/tasks` endpoints.
+- `apiMetadataInterceptor` adds the non-authentication header `X-Client-Application: kanban-task-management`. No token or authentication is assumed.
+- `db.json` seeds the local API with the existing three sample boards and their 18 tasks.
 
-| File                      | Purpose                                                                |
-| ------------------------- | ---------------------------------------------------------------------- |
-| `boards.actions.ts`       | Defines load, CRUD, selection, success, and failure actions            |
-| `boards.effects.ts`       | Performs board/task operations and dispatches outcomes                 |
-| `boards.providers.ts`     | Registers the Store, reducer, Effects, and immutability runtime checks |
-| `boards.reducer.ts`       | Describes immutable state transitions                                  |
-| `boards.reducer.spec.ts`  | Tests reducer and selector behavior                                    |
-| `boards.selectors.ts`     | Defines memoized state selectors and derived summaries                 |
-| `boards.state.ts`         | Defines the feature state and initial state                            |
-| `ensure-boards-loaded.ts` | Dispatches/awaits initial board loading for app and route use          |
+JSON Server exposes:
 
-The standalone providers and development-only Store DevTools are configured in `src/app/app.config.ts`.
+| Method | Endpoint                  | Purpose                  |
+| ------ | ------------------------- | ------------------------ |
+| GET    | `/boards`                 | Load boards              |
+| POST   | `/boards`                 | Create a board           |
+| PUT    | `/boards/:id`             | Update a board           |
+| DELETE | `/boards/:id`             | Delete a board           |
+| GET    | `/tasks`                  | Load all task records    |
+| GET    | `/tasks?boardId=:boardId` | Load tasks for one board |
+| POST   | `/tasks`                  | Create a task            |
+| PUT    | `/tasks/:id`              | Update a task            |
+| DELETE | `/tasks/:id`              | Delete a task            |
 
-## Data Source Limitation
+Task IDs in the UI are scoped to a board, while JSON Server requires unique resource IDs. The API records therefore include a composite resource `id`, plus `boardId` and the existing board-scoped `taskId`. `TaskService` maps between API records and the application's existing `Task` model.
 
-There is **no HTTP API or backend configured** in this repository. `BoardService` starts from the existing sample boards and stores changes in memory; NgRx Effects use it as the data adapter. Therefore, board/task changes reset on reload. The effects currently wrap this synchronous in-memory adapter in an observable flow; they do not make real network requests.
+### Service layer
 
-## Technologies
+- `BoardService` makes typed `HttpClient` requests for board retrieval and create/update/delete operations. Board creation derives a unique slug from the submitted name and column names.
+- `TaskService` loads task records and maps them to/from the existing task model. It supports task create/update/delete and deleting all tasks for a board. Task creation currently reads that board's tasks to choose the next board-scoped numeric ID; a real backend should allocate IDs to avoid concurrent-create races.
+- `http-error-message.ts` converts transport and HTTP failures into concise user-facing messages without showing raw server details.
 
-- Angular 22 and TypeScript
-- RxJS
-- NgRx Store, Effects, and Store DevTools
-- Angular Router and Angular Forms
-- Vitest and jsdom
-- HTML and CSS
+Components do not make HTTP requests directly. They dispatch actions and use selectors; the Effects call the services.
 
-## Run the Application
+### FEM16 + FEM17 request flow
 
-Requirements: Node.js version supported by the installed Angular CLI (the existing project documentation specifies Node.js 24.15+ or Node 22.22.3+).
+1. A component dispatches an action such as `addTask`.
+2. The matching Effect calls `TaskService`, which uses Angular `HttpClient`.
+3. JSON Server responds with a task record or an HTTP error.
+4. The Effect dispatches `addTaskSuccess` or `addTaskFailure`.
+5. The reducer immutably updates the board's tasks or the request error/loading state.
+6. Selectors provide the latest state to the component, and the task list updates reactively.
+
+Board loading fetches boards and task records together and groups tasks under their boards. The route-loading helper tracks loaded/in-flight data to avoid redundant requests and continues to guard routes that require board/task data. Board deletion removes that board's tasks before deleting the board record. The task detail UI asks for confirmation before deleting a task.
+
+The Store tracks pending operations and exposes loading and error selectors. Forms show operation errors and disable submit buttons while saving. Board-load failures display a retry action. The interceptor header is metadata only; this mock API does not authenticate requests.
+
+## Run Locally
+
+Use two terminals from the project directory.
+
+Terminal 1 — start the API:
 
 ```bash
 npm install
+npm run api
+```
+
+The local API is available at `http://localhost:3000`.
+
+Terminal 2 — start Angular:
+
+```bash
 npm start
 ```
 
-Open http://localhost:4200. To use another port:
+Open `http://localhost:4200`. To use another frontend port, run `npm start -- --port 4300`.
 
-```bash
-npm start -- --port 4300
-```
+Changes made through JSON Server are written to local `db.json`. The API is local-only; it is not hosted or deployed. A production deployment needs a real API and a configured production base URL.
 
-## Test and Build
+## Tests and Build
 
 ```bash
 npx ng test --watch=false
 npm run build
+npx tsc --noEmit -p tsconfig.app.json
 ```
 
-The latest validation for this implementation reported a successful production build and **68 tests passing across 10 test files**. Prettier and `git diff --check` also passed at that time.
+Service tests use Angular's `HttpTestingController` to verify typed HTTP operations and the metadata header. Component/route tests use test-only API providers rather than requiring JSON Server to run.
 
-## Inspect State with Redux DevTools
+## Inspect NgRx State
 
-Run the app with `npm start`, install/enable the Redux DevTools browser extension, then open its panel in the browser developer tools. In development mode you can inspect dispatched actions, previous/current state, and state transitions. DevTools are not registered in production mode.
+Run the app with `npm start`, install/enable the Redux DevTools browser extension, then open its developer-tools panel. In development, inspect dispatched actions, previous/current state, and transitions. Store DevTools are not registered in production mode.
 
-## Learning Objectives
+## Known Limitations
 
-This FEM16 implementation demonstrates:
+- JSON Server is a local learning/test API, not a deployed or durable production backend.
+- The production environment has no API base URL configured.
+- Task ID allocation is a client-side read-then-create sequence and can race if multiple clients create tasks concurrently. A real API should assign task IDs.
+- Board/task data and the default-priority preference are separate concerns: NgRx owns board/task data, while `SettingsService` owns the preference.
 
-- Choosing between local, service-based, and global application state.
-- Sharing a service value with RxJS `BehaviorSubject`.
-- Using NgRx Actions, Reducers, Effects, Selectors, and Store.
-- Maintaining immutable, predictable reducer updates.
-- Refactoring Angular components to consume shared state reactively.
+## FEM16 Learning Objectives
 
-## Further Project Information
-
-The app also includes routed boards, task details and forms, Settings, and a not-found page. Its task forms demonstrate both template-driven and reactive Angular forms, including custom validation and unsaved-change protection.
-
-**Live site:** https://kamikazinancy32-stack.github.io/Kanban-Task-Management-Web-App/
+- Distinguish component-local state, service-based state, and shared global state.
+- Explain the `BehaviorSubject`/observable pattern in `SettingsService`.
+- Describe the roles of NgRx Actions, Effects, Reducers, Selectors, and Store.
+- Follow data from a component action through HTTP and back to selector-driven UI.
+- Preserve immutable state updates while integrating asynchronous APIs.

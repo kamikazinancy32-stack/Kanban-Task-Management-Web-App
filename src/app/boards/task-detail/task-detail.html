@@ -78,7 +78,14 @@
     }
     <div class="task-actions">
       <a class="button edit-link" routerLink="edit" queryParamsHandling="preserve">Edit task</a>
-      <button type="button" class="button delete-button" (click)="delete()">Delete task</button>
+      <button
+        type="button"
+        class="button delete-button"
+        [disabled]="deleting()"
+        (click)="delete()"
+      >
+        {{ deleting() ? 'Deleting...' : 'Delete task' }}
+      </button>
     </div>
   } @else {
     <p class="description">

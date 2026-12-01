@@ -9,6 +9,7 @@ import {
 import { Router } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
+import { selectBoardsLoading } from '../../store/boards/boards.selectors';
 import {
   createBoard,
   createBoardFailure,
@@ -37,6 +38,7 @@ export class AddBoard implements HasUnsavedChanges {
 
   protected readonly getErrorMessage = getErrorMessage;
   protected readonly submitError = signal('');
+  protected readonly saving = this.store.selectSignal(selectBoardsLoading);
 
   protected readonly form = this.formBuilder.group({
     name: ['', [Validators.required, Validators.pattern(NOT_BLANK_PATTERN)]],

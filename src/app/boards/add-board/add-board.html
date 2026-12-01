@@ -85,6 +85,8 @@
       <p class="form-alert" role="alert">{{ submitError() }}</p>
     }
 
-    <button type="submit" class="button">Create New Board</button>
+    <button type="submit" class="button" [disabled]="saving()">
+      {{ saving() ? 'Saving...' : 'Create New Board' }}
+    </button>
   </form>
 </section>

@@ -1,7 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, defer, map, mergeMap, of, throwError } from 'rxjs';
+import { catchError, exhaustMap, forkJoin, map, mergeMap, of, switchMap } from 'rxjs';
 import { BoardService } from '../../data/board.service';
+import { getHttpErrorMessage } from '../../data/http-error-message';
+import { TaskService } from '../../data/task.service';
 import {
   addTask,
   addTaskFailure,
@@ -9,6 +11,9 @@ import {
   createBoard,
   createBoardFailure,
   createBoardSuccess,
+  deleteBoard,
+  deleteBoardFailure,
+  deleteBoardSuccess,
   deleteTask,
   deleteTaskFailure,
   deleteTaskSuccess,
@@ -18,6 +23,9 @@ import {
   loadTasks,
   loadTasksFailure,
   loadTasksSuccess,
+  updateBoard,
+  updateBoardFailure,
+  updateBoardSuccess,
   updateTask,
   updateTaskFailure,
   updateTaskSuccess,
@@ -27,14 +35,29 @@ import {
 export class BoardsEffects {
   private readonly actions$ = inject(Actions);
   private readonly boardService = inject(BoardService);
+  private readonly taskService = inject(TaskService);
 
   readonly loadBoards$ = createEffect(() =>
     this.actions$.pipe(
       ofType(loadBoards),
-      mergeMap(() =>
-        defer(() => of(this.boardService.getBoards())).pipe(
-          map((boards) => loadBoardsSuccess({ boards })),
-          catchError((error: unknown) => of(loadBoardsFailure({ error: errorMessage(error) }))),
+      exhaustMap(() =>
+        forkJoin({
+          boards: this.boardService.getBoards(),
+          tasks: this.taskService.getAllTasks(),
+        }).pipe(
+          map(({ boards, tasks }) =>
+            loadBoardsSuccess({
+              boards: boards.map((board) => ({
+                ...board,
+                tasks: tasks
+                  .filter((entry) => entry.boardId === board.id)
+                  .map((entry) => entry.task),
+              })),
+            }),
+          ),
+          catchError((error: unknown) =>
+            of(loadBoardsFailure({ error: getHttpErrorMessage(error) })),
+          ),
         ),
       ),
     ),
@@ -44,14 +67,11 @@ export class BoardsEffects {
     this.actions$.pipe(
       ofType(loadTasks),
       mergeMap(({ boardId }) =>
-        defer(() => {
-          const tasks = this.boardService.getTasks(boardId);
-          return tasks
-            ? of(tasks)
-            : throwError(() => new Error(`Board "${boardId}" no longer exists.`));
-        }).pipe(
+        this.taskService.getTasks(boardId).pipe(
           map((tasks) => loadTasksSuccess({ boardId, tasks })),
-          catchError((error: unknown) => of(loadTasksFailure({ error: errorMessage(error) }))),
+          catchError((error: unknown) =>
+            of(loadTasksFailure({ boardId, error: getHttpErrorMessage(error) })),
+          ),
         ),
       ),
     ),
@@ -61,9 +81,40 @@ export class BoardsEffects {
     this.actions$.pipe(
       ofType(createBoard),
       mergeMap(({ value }) =>
-        defer(() => of(this.boardService.addBoard(value))).pipe(
-          map((board) => createBoardSuccess({ board })),
-          catchError((error: unknown) => of(createBoardFailure({ error: errorMessage(error) }))),
+        this.boardService.createBoard(value).pipe(
+          map((board) => createBoardSuccess({ board: { ...board, tasks: [] } })),
+          catchError((error: unknown) =>
+            of(createBoardFailure({ error: getHttpErrorMessage(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  readonly updateBoard$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(updateBoard),
+      mergeMap(({ board }) =>
+        this.boardService.updateBoard(board).pipe(
+          map((updatedBoard) => updateBoardSuccess({ board: updatedBoard })),
+          catchError((error: unknown) =>
+            of(updateBoardFailure({ error: getHttpErrorMessage(error) })),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  readonly deleteBoard$ = createEffect(() =>
+    this.actions$.pipe(
+      ofType(deleteBoard),
+      mergeMap(({ boardId }) =>
+        this.taskService.deleteTasksForBoard(boardId).pipe(
+          switchMap(() => this.boardService.deleteBoard(boardId)),
+          map(() => deleteBoardSuccess({ boardId })),
+          catchError((error: unknown) =>
+            of(deleteBoardFailure({ error: getHttpErrorMessage(error) })),
+          ),
         ),
       ),
     ),
@@ -73,14 +124,9 @@ export class BoardsEffects {
     this.actions$.pipe(
       ofType(addTask),
       mergeMap(({ boardId, value }) =>
-        defer(() => {
-          const task = this.boardService.addTask(boardId, value);
-          return task
-            ? of(task)
-            : throwError(() => new Error(`Board "${boardId}" no longer exists.`));
-        }).pipe(
+        this.taskService.createTask(boardId, value).pipe(
           map((task) => addTaskSuccess({ boardId, task })),
-          catchError((error: unknown) => of(addTaskFailure({ error: errorMessage(error) }))),
+          catchError((error: unknown) => of(addTaskFailure({ error: getHttpErrorMessage(error) }))),
         ),
       ),
     ),
@@ -90,14 +136,11 @@ export class BoardsEffects {
     this.actions$.pipe(
       ofType(updateTask),
       mergeMap(({ boardId, taskId, value }) =>
-        defer(() => {
-          const task = this.boardService.updateTask(boardId, taskId, value);
-          return task
-            ? of(task)
-            : throwError(() => new Error(`Task "${taskId}" no longer exists.`));
-        }).pipe(
+        this.taskService.updateTask(boardId, taskId, value).pipe(
           map((task) => updateTaskSuccess({ boardId, task })),
-          catchError((error: unknown) => of(updateTaskFailure({ error: errorMessage(error) }))),
+          catchError((error: unknown) =>
+            of(updateTaskFailure({ error: getHttpErrorMessage(error) })),
+          ),
         ),
       ),
     ),
@@ -107,18 +150,13 @@ export class BoardsEffects {
     this.actions$.pipe(
       ofType(deleteTask),
       mergeMap(({ boardId, taskId }) =>
-        defer(() =>
-          this.boardService.deleteTask(boardId, taskId)
-            ? of(deleteTaskSuccess({ boardId, taskId }))
-            : throwError(() => new Error(`Task "${taskId}" no longer exists.`)),
-        ).pipe(
-          catchError((error: unknown) => of(deleteTaskFailure({ error: errorMessage(error) }))),
+        this.taskService.deleteTask(boardId, taskId).pipe(
+          map(() => deleteTaskSuccess({ boardId, taskId })),
+          catchError((error: unknown) =>
+            of(deleteTaskFailure({ error: getHttpErrorMessage(error) })),
+          ),
         ),
       ),
     ),
   );
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'The request could not be completed.';
 }

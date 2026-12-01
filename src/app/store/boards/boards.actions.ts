@@ -1,5 +1,6 @@
 import { createAction, props } from '@ngrx/store';
 import { Board, BoardFormValue, Task, TaskFormValue } from '../../data/models';
+import type { BoardRecord } from '../../data/board.service';
 
 export const loadBoards = createAction('[Boards] Load Boards');
 export const loadBoardsSuccess = createAction(
@@ -18,7 +19,7 @@ export const loadTasksSuccess = createAction(
 );
 export const loadTasksFailure = createAction(
   '[Tasks] Load Tasks Failure',
-  props<{ error: string }>(),
+  props<{ boardId: string; error: string }>(),
 );
 
 export const createBoard = createAction(
@@ -31,6 +32,31 @@ export const createBoardSuccess = createAction(
 );
 export const createBoardFailure = createAction(
   '[Boards] Create Board Failure',
+  props<{ error: string }>(),
+);
+
+export const updateBoard = createAction(
+  '[Boards] Update Board',
+  props<{ board: BoardRecord }>(),
+);
+export const updateBoardSuccess = createAction(
+  '[Boards] Update Board Success',
+  props<{ board: BoardRecord }>(),
+);
+export const updateBoardFailure = createAction(
+  '[Boards] Update Board Failure',
+  props<{ error: string }>(),
+);
+export const deleteBoard = createAction(
+  '[Boards] Delete Board',
+  props<{ boardId: string }>(),
+);
+export const deleteBoardSuccess = createAction(
+  '[Boards] Delete Board Success',
+  props<{ boardId: string }>(),
+);
+export const deleteBoardFailure = createAction(
+  '[Boards] Delete Board Failure',
   props<{ error: string }>(),
 );
 

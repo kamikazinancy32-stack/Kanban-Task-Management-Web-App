@@ -63,7 +63,7 @@ describe('boardsReducer', () => {
 
     expect(loading.loading).toBe(true);
     expect(failed.loading).toBe(false);
-    expect(failed.loaded).toBe(true);
+    expect(failed.loaded).toBe(false);
     expect(failed.error).toBe('Offline');
   });
 });

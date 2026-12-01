@@ -1,22 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Store } from '@ngrx/store';
 import { routes } from '../../app.routes';
-import { BoardService } from '../../data/board.service';
 import { provideKanbanState } from '../../store/boards/boards.providers';
+import { selectBoardById, selectTaskById } from '../../store/boards/boards.selectors';
+import { provideMockApi } from '../../../testing/mock-api.providers';
 
 describe('AddTask (template-driven form)', () => {
   let harness: RouterTestingHarness;
   let router: Router;
-  let boardService: BoardService;
+  let store: Store;
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [...provideKanbanState(), provideRouter(routes)],
+      providers: [...provideKanbanState(), ...provideMockApi(), provideRouter(routes)],
     });
     harness = await RouterTestingHarness.create();
     router = TestBed.inject(Router);
-    boardService = TestBed.inject(BoardService);
+    store = TestBed.inject(Store);
     await harness.navigateByUrl('/boards/roadmap/tasks/new');
   });
 
@@ -46,7 +48,7 @@ describe('AddTask (template-driven form)', () => {
   }
 
   function roadmapTaskCount(): number {
-    return boardService.getBoard('roadmap')?.tasks.length ?? 0;
+    return store.selectSignal(selectBoardById('roadmap'))()?.tasks.length ?? 0;
   }
 
   function subtaskInputs(): HTMLInputElement[] {
@@ -135,7 +137,7 @@ describe('AddTask (template-driven form)', () => {
 
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(router.url).toBe('/boards/roadmap/tasks/5');
-    expect(boardService.getTask('roadmap', '5')).toMatchObject({
+    expect(store.selectSignal(selectTaskById('roadmap', '5'))()).toMatchObject({
       title: 'Write the API docs',
       status: 'doing',
       priority: 'high',

@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { Store } from '@ngrx/store';
 import { routes } from './app.routes';
 import { SettingsService } from './data/settings.service';
 import { Settings } from './settings/settings';
 import { provideKanbanState } from './store/boards/boards.providers';
-import { BoardService } from './data/board.service';
+import { provideMockApi } from '../testing/mock-api.providers';
+import { selectTaskById } from './store/boards/boards.selectors';
 
 /**
  * Routing tests: each test navigates to a URL using the real route config
@@ -17,7 +19,7 @@ describe('App routes', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [...provideKanbanState(), provideRouter(routes)],
+      providers: [...provideKanbanState(), ...provideMockApi(), provideRouter(routes)],
     });
     harness = await RouterTestingHarness.create();
     router = TestBed.inject(Router);
@@ -31,7 +33,7 @@ describe('App routes', () => {
     await harness.fixture.whenStable();
 
     expect(router.url).toBe('/boards/roadmap');
-    expect(TestBed.inject(BoardService).getTask('roadmap', '3')).toBeUndefined();
+    expect(TestBed.inject(Store).selectSignal(selectTaskById('roadmap', '3'))()).toBeUndefined();
     expect(taskTitles()).not.toContain('Prototype mobile app navigation');
   });
 

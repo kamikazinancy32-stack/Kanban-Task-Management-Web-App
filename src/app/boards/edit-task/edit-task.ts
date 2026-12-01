@@ -17,7 +17,11 @@ import {
   updateTaskFailure,
   updateTaskSuccess,
 } from '../../store/boards/boards.actions';
-import { selectBoardById, selectTaskById } from '../../store/boards/boards.selectors';
+import {
+  selectBoardById,
+  selectBoardsLoading,
+  selectTaskById,
+} from '../../store/boards/boards.selectors';
 import {
   DESCRIPTION_MAX_LENGTH,
   getErrorMessage,
@@ -57,6 +61,7 @@ export class EditTask implements HasUnsavedChanges {
 
   /** The Status dropdown lists this board's columns. */
   protected readonly board = this.store.selectSignal(selectBoardById(this.boardId));
+  protected readonly saving = this.store.selectSignal(selectBoardsLoading);
   protected readonly columns = this.board()?.columns ?? [];
   protected readonly priorityOptions = PRIORITY_OPTIONS;
   protected readonly getErrorMessage = getErrorMessage;

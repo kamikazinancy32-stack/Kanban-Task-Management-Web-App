@@ -179,7 +179,9 @@
 
     <div class="form-actions">
       <button type="button" class="button button-secondary" (click)="cancel()">Cancel</button>
-      <button type="submit" class="button">Create task</button>
+      <button type="submit" class="button" [disabled]="saving()">
+        {{ saving() ? 'Saving...' : 'Create task' }}
+      </button>
     </div>
   </form>
 </section>

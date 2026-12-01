@@ -24,6 +24,14 @@ export const selectSelectedBoardTasks = createSelector(
 export const selectBoardsLoading = createSelector(selectBoardsState, (state) => state.loading);
 export const selectBoardsLoaded = createSelector(selectBoardsState, (state) => state.loaded);
 export const selectBoardsError = createSelector(selectBoardsState, (state) => state.error);
+export const selectLoadedTaskBoardIds = createSelector(
+  selectBoardsState,
+  (state) => state.loadedTaskBoardIds,
+);
+export const selectLoadingTaskBoardIds = createSelector(
+  selectBoardsState,
+  (state) => state.loadingTaskBoardIds,
+);
 export const selectTaskCount = createSelector(selectSelectedBoardTasks, (tasks) => tasks.length);
 export const selectBoardTaskCount = (boardId: string) =>
   createSelector(selectBoardById(boardId), (board) => board?.tasks.length ?? 0);

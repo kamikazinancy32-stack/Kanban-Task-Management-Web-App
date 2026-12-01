@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { loadBoardsIfNeeded } from '../../store/boards/ensure-boards-loaded';
+import { loadBoards } from '../../store/boards/boards.actions';
 import {
   selectBoardSummaries,
   selectBoardsError,
@@ -23,5 +24,9 @@ export class BoardList {
 
   constructor() {
     loadBoardsIfNeeded(this.store);
+  }
+
+  protected retry(): void {
+    this.store.dispatch(loadBoards());
   }
 }
