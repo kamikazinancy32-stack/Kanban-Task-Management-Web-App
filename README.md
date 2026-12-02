@@ -34,7 +34,7 @@ The standalone NgRx feature is under `src/app/store/boards/`:
 | `boards.providers.ts`     | Registers the reducer, Effects, and NgRx runtime checks                         |
 | `ensure-boards-loaded.ts` | Ensures board data is loaded before routed screens need it                      |
 
-`app.config.ts` registers the feature providers and enables Store DevTools only in development. Runtime immutability checks are enabled. Reducers return new state objects and arrays; they do not mutate existing state.
+`app.config.ts` registers the feature providers and Store DevTools in every environment (full features in development, read-only `logOnly` in production; see [Inspect NgRx State](#inspect-ngrx-state)). Runtime immutability checks are enabled. Reducers return new state objects and arrays; they do not mutate existing state.
 
 ### `SettingsService` and `BehaviorSubject`
 
@@ -87,9 +87,9 @@ Components do not make HTTP requests directly. They dispatch actions and use sel
 5. The reducer immutably updates the board's tasks or the request error/loading state.
 6. Selectors provide the latest state to the component, and the task list updates reactively.
 
-Board loading fetches boards and task records together and groups tasks under their boards. The route-loading helper tracks loaded/in-flight data to avoid redundant requests and continues to guard routes that require board/task data. Board deletion removes that board's tasks before deleting the board record. The task detail UI asks for confirmation before deleting a task.
+Board loading fetches boards and task records together and groups tasks under their boards. The route-loading helper tracks loaded/in-flight data to avoid redundant requests and continues to guard routes that require board/task data. The board page has a **Delete board** button; it asks for confirmation, removes that board's tasks before deleting the board record, and returns to the board list. The task detail UI asks for confirmation before deleting a task. Both update the Store, so every view changes without a page reload.
 
-The Store tracks pending operations and exposes loading and error selectors. Forms show operation errors and disable submit buttons while saving. Board-load failures display a retry action. No request timeout is set, so a slow first request (for example while the free Render API wakes up) keeps the loading message visible until it finishes, including on deep links that wait in a route guard. The interceptor header is metadata only; this mock API does not authenticate requests.
+The Store tracks pending operations and exposes loading and error selectors. Forms show operation errors and disable submit buttons while saving; after a successful save the task details open with a "Task created." or "Changes saved." message. Board-load failures display a retry action, also on a direct link to a board (the guard no longer reports a missing board when the API itself failed). No request timeout is set, so a slow first request (for example while the free Render API wakes up) keeps the loading message visible until it finishes, including on deep links that wait in a route guard. The interceptor header is metadata only; this mock API does not authenticate requests.
 
 ## Run Locally
 
@@ -159,7 +159,18 @@ Service tests use Angular's `HttpTestingController` to verify typed HTTP operati
 
 ## Inspect NgRx State
 
-Run the app with `npm start`, install/enable the Redux DevTools browser extension, then open its developer-tools panel. In development, inspect dispatched actions, previous/current state, and transitions. Store DevTools are not registered in production mode.
+Install/enable the Redux DevTools browser extension, open the app, then open the extension's panel in the browser developer tools.
+
+| Where                        | Mode                        | What you can do                                                                                 |
+| ---------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+| Development (`npm start`)    | Full features               | Inspect actions, state and diffs; jump/skip actions, time-travel, and dispatch actions manually |
+| Live site (production build) | Read-only (`logOnly: true`) | Inspect actions, state and diffs; dispatching, skipping and time-travel are disabled            |
+
+`app.config.ts` registers `provideStoreDevtools({ maxAge: 25, logOnly: !isDevMode(), autoPause: true, trace: false, traceLimit: 75, connectInZone: true })`. `autoPause` stops recording while the panel is closed, and `maxAge` keeps only the last 25 actions.
+
+Action types name their source, so the log is easy to read: requests such as `[Tasks] Add Task`, API results such as `[Tasks API] Add Task Success` or `[Boards API] Load Boards Failure`, and the UI event `[Board Page] Select Board`.
+
+Leaving DevTools on in production is safe for this project because the Store only holds mock sample boards and tasks, which the public API already returns to anyone. It holds no tokens, credentials or personal data, and `logOnly` prevents changing state from the extension. An app with sensitive state should leave DevTools off in production or sanitize the state and actions it exposes.
 
 ## Known Limitations
 
