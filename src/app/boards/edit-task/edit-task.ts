@@ -109,6 +109,7 @@ export class EditTask implements HasUnsavedChanges {
           relativeTo: this.route.parent,
           queryParamsHandling: 'preserve',
           replaceUrl: true,
+          state: { notice: 'Changes saved.' }, // shown by TaskDetail as a success message
         });
       });
 
@@ -157,6 +158,9 @@ export class EditTask implements HasUnsavedChanges {
       this.focusFirstInvalidField();
       return;
     }
+
+    // Clear the previous failure so a retry doesn't show a stale message.
+    this.submitError.set('');
 
     this.store.dispatch(
       updateTask({

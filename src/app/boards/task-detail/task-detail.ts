@@ -34,6 +34,12 @@ export class TaskDetail {
   protected readonly deleteError = signal('');
   protected readonly deleting = this.store.selectSignal(selectBoardsLoading);
 
+  /**
+   * Success message passed in the navigation state by the Add Task and Edit Task forms,
+   * e.g. "Task created.". It is read once, while the navigation that opened this modal runs.
+   */
+  protected readonly notice = readNotice(this.router.currentNavigation()?.extras.state);
+
   // :boardId belongs to the parent route (BoardDetail), :taskId to this child route.
   private readonly boardId = toSignal(
     this.route.parent!.paramMap.pipe(map((params) => params.get('boardId') ?? '')),
@@ -88,4 +94,9 @@ export class TaskDetail {
       queryParamsHandling: 'preserve',
     });
   }
+}
+
+function readNotice(state: Record<string, unknown> | undefined): string {
+  const notice = state?.['notice'];
+  return typeof notice === 'string' ? notice : '';
 }

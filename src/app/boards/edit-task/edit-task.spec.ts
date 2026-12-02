@@ -1,8 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Store } from '@ngrx/store';
+import { throwError } from 'rxjs';
 import { routes } from '../../app.routes';
+import { TaskService } from '../../data/task.service';
 import { provideKanbanState } from '../../store/boards/boards.providers';
 import { selectBoardById, selectTaskById } from '../../store/boards/boards.selectors';
 import { provideMockApi } from '../../../testing/mock-api.providers';
@@ -123,6 +126,24 @@ describe('EditTask (reactive form)', () => {
       'Prototype the mobile tab bar',
     );
     expect(query('[aria-label="Doing column"]').textContent).not.toContain('Prototype');
+    expect(query('.notice').textContent).toContain('Changes saved.');
+  });
+
+  it('shows a friendly error and keeps the edits when the API request fails', async () => {
+    vi.spyOn(TestBed.inject(TaskService), 'updateTask').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    await harness.navigateByUrl('/boards/roadmap/tasks/3/edit');
+
+    await setValue('#edit-title', 'Prototype the mobile tab bar');
+    await submit();
+
+    expect(query('.form-alert').textContent).toContain('The API encountered a problem.');
+    expect(router.url).toBe('/boards/roadmap/tasks/3/edit');
+    expect(query<HTMLInputElement>('#edit-title').value).toBe('Prototype the mobile tab bar');
+    expect(store.selectSignal(selectTaskById('roadmap', '3'))()?.title).toBe(
+      'Prototype mobile app navigation',
+    );
   });
 
   it('lets a task keep a due date that has passed, but not choose a new past date', async () => {

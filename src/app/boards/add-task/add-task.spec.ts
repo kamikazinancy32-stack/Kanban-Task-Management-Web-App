@@ -1,8 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Store } from '@ngrx/store';
+import { throwError } from 'rxjs';
 import { routes } from '../../app.routes';
+import { TaskService } from '../../data/task.service';
 import { provideKanbanState } from '../../store/boards/boards.providers';
 import { selectBoardById, selectTaskById } from '../../store/boards/boards.selectors';
 import { provideMockApi } from '../../../testing/mock-api.providers';
@@ -145,6 +148,24 @@ describe('AddTask (template-driven form)', () => {
       subtasks: [{ title: 'List the endpoints', isCompleted: false }],
     });
     expect(query('[aria-label="Doing column"]').textContent).toContain('Write the API docs');
+    expect(query('.notice').textContent).toContain('Task created.');
+  });
+
+  it('shows a friendly error and stays on the form when the API request fails', async () => {
+    vi.spyOn(TestBed.inject(TaskService), 'createTask').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 0 })),
+    );
+
+    await setValue('#task-title', 'Write the API docs');
+    await setValue('#task-status', 'todo');
+    await setValue('[aria-label="Subtask 1"]', 'One');
+    await setValue('[aria-label="Subtask 2"]', 'Two');
+    await submit();
+
+    expect(query('.form-alert').textContent).toContain('The API could not be reached.');
+    expect(router.url).toBe('/boards/roadmap/tasks/new');
+    expect(roadmapTaskCount()).toBe(4);
+    expect(query<HTMLButtonElement>('button[type="submit"]').disabled).toBe(false);
   });
 
   it('cancel returns to the board without a warning when nothing changed', async () => {

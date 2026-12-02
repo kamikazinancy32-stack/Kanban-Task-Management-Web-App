@@ -16,6 +16,10 @@
   </header>
 
   @if (task(); as task) {
+    @if (notice) {
+      <p class="notice" role="status">{{ notice }}</p>
+    }
+
     @if (task.description) {
       <p class="description">{{ task.description }}</p>
     }
