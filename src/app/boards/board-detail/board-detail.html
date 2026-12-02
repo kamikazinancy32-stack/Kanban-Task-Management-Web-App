@@ -43,6 +43,15 @@
           <span class="add-task-text">Add New Task</span>
         </button>
       }
+
+      <button
+        type="button"
+        class="button delete-board-button"
+        [disabled]="loading()"
+        (click)="deleteBoard()"
+      >
+        Delete board
+      </button>
     </div>
   </header>
 

@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { distinctUntilChanged, filter, map } from 'rxjs';
 import {
@@ -12,7 +13,12 @@ import {
   PriorityFilter,
 } from '../../data/models';
 import { SettingsService } from '../../data/settings.service';
-import { loadBoards, selectBoard } from '../../store/boards/boards.actions';
+import {
+  deleteBoard,
+  deleteBoardSuccess,
+  loadBoards,
+  selectBoard,
+} from '../../store/boards/boards.actions';
 import { loadTasksIfNeeded } from '../../store/boards/ensure-boards-loaded';
 import {
   selectBoardsError,
@@ -32,6 +38,7 @@ export class BoardDetail {
   private readonly router = inject(Router);
   private readonly store = inject(Store);
   private readonly settings = inject(SettingsService);
+  private readonly actions = inject(Actions);
 
   protected readonly priorityOptions = PRIORITY_FILTERS;
   protected readonly countCompletedSubtasks = countCompletedSubtasks;
@@ -86,6 +93,31 @@ export class BoardDetail {
         this.store.dispatch(selectBoard({ boardId }));
         loadTasksIfNeeded(this.store, boardId);
       });
+
+    // Once the API confirms the delete, leave the page of the board that no longer exists.
+    // A failure is shown through the store's error message on this page.
+    this.actions
+      .pipe(
+        ofType(deleteBoardSuccess),
+        filter(({ boardId }) => boardId === this.route.snapshot.paramMap.get('boardId')),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.router.navigate(['/boards'], { replaceUrl: true }));
+  }
+
+  /** Asks for confirmation, then deletes the board and all of its tasks. */
+  protected deleteBoard(): void {
+    const board = this.board();
+    if (
+      !board ||
+      !window.confirm(
+        `Delete the "${board.name}" board and all of its tasks? This action cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    this.store.dispatch(deleteBoard({ boardId: board.id }));
   }
 
   /** Changing the dropdown updates the URL; the URL then drives what is shown. */
