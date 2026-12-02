@@ -1,6 +1,8 @@
-# FEM16: State Management
+# Kanban Task Management: FEM16 State Management & FEM17 HTTP & APIs
 
-This Kanban Task Management application was first updated for **FEM16: State Management** and then extended for **FEM17: HTTP & APIs**. It is an existing Angular application: the UI, routes, forms, and NgRx feature have been retained while its data layer now uses a local REST API.
+This Kanban Task Management application was first updated for **FEM16: State Management** and then extended for **FEM17: HTTP & APIs**. It is an existing Angular application: the UI, routes, forms, and NgRx feature have been retained while its data layer now uses a REST API: JSON Server on your machine during development, and the same mock API hosted on Render in production.
+
+**Live demo:** [https://YOUR-SITE-NAME.netlify.app](https://YOUR-SITE-NAME.netlify.app) · **API:** [https://YOUR-API-NAME.onrender.com/boards](https://YOUR-API-NAME.onrender.com/boards)
 
 ## Project Overview
 
@@ -40,16 +42,17 @@ The standalone NgRx feature is under `src/app/store/boards/`:
 
 ## FEM17: HTTP & APIs
 
-There was no backend configured in the project. FEM17 adds **JSON Server 0.17** as a local mock REST API. It is useful for exercising real HTTP requests and NgRx Effects, but it is not a deployed backend and does not provide permanent server-side storage.
+There was no backend configured in the project. FEM17 adds **JSON Server 0.17** as a mock REST API. It runs locally during development and is hosted as a separate Render web service in production (see [Deployment](#deployment)). It is useful for exercising real HTTP requests and NgRx Effects, but it is still a mock: it does not provide permanent server-side storage.
 
 ### HTTP configuration and API data
 
 - `app.config.ts` registers Angular `HttpClient` with `provideHttpClient()` and the metadata interceptor.
 - `src/environments/environment.ts` points development requests at `http://localhost:3000`.
-- `src/environments/environment.production.ts` intentionally has an empty API base URL; no public API URL is configured.
+- `src/environments/environment.production.ts` points production builds at the hosted Render API. Angular's `fileReplacements` swaps it in for `npm run build`.
 - `src/app/data/api-config.ts` centralizes the `/boards` and `/tasks` endpoints.
 - `apiMetadataInterceptor` adds the non-authentication header `X-Client-Application: kanban-task-management`. No token or authentication is assumed.
-- `db.json` seeds the local API with the existing three sample boards and their 18 tasks.
+- `api/db.json` seeds the API with the existing three sample boards and their 18 tasks.
+- Environment files are compiled into the browser bundle, so they only hold public values such as the API URL, never secrets.
 
 JSON Server exposes:
 
@@ -86,7 +89,7 @@ Components do not make HTTP requests directly. They dispatch actions and use sel
 
 Board loading fetches boards and task records together and groups tasks under their boards. The route-loading helper tracks loaded/in-flight data to avoid redundant requests and continues to guard routes that require board/task data. Board deletion removes that board's tasks before deleting the board record. The task detail UI asks for confirmation before deleting a task.
 
-The Store tracks pending operations and exposes loading and error selectors. Forms show operation errors and disable submit buttons while saving. Board-load failures display a retry action. The interceptor header is metadata only; this mock API does not authenticate requests.
+The Store tracks pending operations and exposes loading and error selectors. Forms show operation errors and disable submit buttons while saving. Board-load failures display a retry action. No request timeout is set, so a slow first request (for example while the free Render API wakes up) keeps the loading message visible until it finishes, including on deep links that wait in a route guard. The interceptor header is metadata only; this mock API does not authenticate requests.
 
 ## Run Locally
 
@@ -109,7 +112,40 @@ npm start
 
 Open `http://localhost:4200`. To use another frontend port, run `npm start -- --port 4300`.
 
-Changes made through JSON Server are written to local `db.json`. The API is local-only; it is not hosted or deployed. A production deployment needs a real API and a configured production base URL.
+Changes made through the local JSON Server are written to `api/db.json`. Pressing `s` in the JSON Server console saves a `db-<timestamp>.json` snapshot; these files are ignored by Git.
+
+## Environments
+
+| Environment | File                                         | API base URL                         | Used by                           |
+| ----------- | -------------------------------------------- | ------------------------------------ | --------------------------------- |
+| Development | `src/environments/environment.ts`            | `http://localhost:3000`              | `npm start` (`ng serve`)          |
+| Production  | `src/environments/environment.production.ts` | `https://YOUR-API-NAME.onrender.com` | `npm run build` (Netlify deploys) |
+
+Both files export the same `environment` object with an `apiBaseUrl` property; `src/app/data/api-config.ts` builds every endpoint from it.
+
+## Deployment
+
+The frontend and the mock API are deployed as two separate services from this repository.
+
+| Part             | Host    | Source                | Settings                                                                                |
+| ---------------- | ------- | --------------------- | --------------------------------------------------------------------------------------- |
+| Angular frontend | Netlify | repository root       | `netlify.toml`: `npm run build`, publish `dist/kanban-task-management/browser`, Node 24 |
+| Mock REST API    | Render  | `api/` root directory | Build `npm install`, start `npm start`, free web service                                |
+
+- **Frontend:** [https://YOUR-SITE-NAME.netlify.app](https://YOUR-SITE-NAME.netlify.app)
+- **API:** [https://YOUR-API-NAME.onrender.com/boards](https://YOUR-API-NAME.onrender.com/boards)
+
+`netlify.toml` also redirects every path to `index.html` with status 200, so refreshing a route such as `/boards/roadmap` loads the app instead of returning a 404.
+
+`api/` is a small standalone Node project: `server.js` starts JSON Server with its default middleware (logging and CORS), serves `api/db.json`, and listens on `process.env.PORT` (Render sets this) on host `0.0.0.0`. CORS preflight requests from the Netlify domain are allowed, including the custom `X-Client-Application` header. To run it the way Render does:
+
+```bash
+cd api
+npm install
+npm start
+```
+
+After the API is deployed, its Render URL must be set as `apiBaseUrl` in `environment.production.ts`; the frontend is then rebuilt and redeployed.
 
 ## Tests and Build
 
@@ -127,8 +163,9 @@ Run the app with `npm start`, install/enable the Redux DevTools browser extensio
 
 ## Known Limitations
 
-- JSON Server is a local learning/test API, not a deployed or durable production backend.
-- The production environment has no API base URL configured.
+- JSON Server is a learning/mock API, not a durable production backend. It has no authentication; anyone with the URL can change the data.
+- The hosted API runs on Render's free plan. It sleeps after about 15 minutes without traffic, so the first request afterwards can take around a minute while it wakes up; the app shows its loading state during that time.
+- Render's free disk is not persistent. Changes made through the live app are lost when the service restarts or redeploys, and the data resets to `api/db.json`.
 - Task ID allocation is a client-side read-then-create sequence and can race if multiple clients create tasks concurrently. A real API should assign task IDs.
 - Board/task data and the default-priority preference are separate concerns: NgRx owns board/task data, while `SettingsService` owns the preference.
 
