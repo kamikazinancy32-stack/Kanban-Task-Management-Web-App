@@ -6,7 +6,7 @@ export function getHttpErrorMessage(error: unknown): string {
   }
 
   if (error.status === 0) {
-    return 'The API could not be reached. Check that the local API server is running.';
+    return 'The API could not be reached. Check your connection and try again.';
   }
 
   if (error.status === 404) {

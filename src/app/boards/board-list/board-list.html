@@ -1,6 +1,8 @@
 <section class="page">
   @if (loading()) {
-    <p role="status">Loading boards...</p>
+    <p role="status">
+      Loading boards... The first request can take up to a minute if the API is waking up.
+    </p>
   }
   @if (error(); as error) {
     <p role="alert">{{ error }}</p>

@@ -4,6 +4,11 @@
   }
 
   <main class="content">
+    @if (waitingForFirstLoad()) {
+      <p class="app-status" role="status">
+        Loading boards... The first request can take up to a minute if the API is waking up.
+      </p>
+    }
     <router-outlet />
   </main>
 

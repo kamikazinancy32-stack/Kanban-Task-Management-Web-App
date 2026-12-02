@@ -10,6 +10,11 @@
   flex-direction: column;
 }
 
+.app-status {
+  margin: 0;
+  padding: 24px;
+}
+
 .show-sidebar {
   position: fixed;
   left: 0;
