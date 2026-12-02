@@ -1,0 +1,16 @@
+{
+  "name": "kanban-task-management-api",
+  "version": "1.0.0",
+  "description": "Mock REST API for the Kanban Task Management app, served by JSON Server.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "json-server": "0.17.4"
+  }
+}
