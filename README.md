@@ -91,6 +91,26 @@ Board loading fetches boards and task records together and groups tasks under th
 
 The Store tracks pending operations and exposes loading and error selectors. Forms show operation errors and disable submit buttons while saving; after a successful save the task details open with a "Task created." or "Changes saved." message. Board-load failures display a retry action, also on a direct link to a board (the guard no longer reports a missing board when the API itself failed). No request timeout is set, so a slow first request (for example while the free Render API wakes up) keeps the loading message visible until it finishes, including on deep links that wait in a route guard. The interceptor header is metadata only; this mock API does not authenticate requests.
 
+### FEM17 requirements: how they were met
+
+| Requirement                   | What we did                                                                                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Set up HttpClient             | `provideHttpClient(withInterceptors([apiMetadataInterceptor]))` in `app.config.ts`. The interceptor adds an `X-Client-Application` header to every request.                                                  |
+| Centralized API configuration | `apiBaseUrl` lives in the environment files, and `src/app/data/api-config.ts` builds every endpoint from it.                                                                                                 |
+| Mock REST API                 | JSON Server 0.17 in `api/`, seeded from `api/db.json` with 3 boards and 18 tasks. Locally it runs with `npm run api`; in production it is hosted on Render.                                                  |
+| Services for all HTTP calls   | `BoardService` and `TaskService` make typed GET, POST, PUT and DELETE requests and are injected with `inject()`. Components never use `HttpClient` directly.                                                 |
+| Connect the API to NgRx       | Components dispatch actions, `BoardsEffects` call the services, and API results come back as `[Boards API]` / `[Tasks API]` success or failure actions handled by the reducer.                               |
+| Load and display data         | Boards and their tasks load together. Selectors feed the views, which update without a page reload, and show empty or missing states ("No tasks", "Task not found", "This board could not be found").        |
+| Create and update tasks       | The Add Task and Edit Task forms send the data to the API, update the Store, and show "Task created." or "Changes saved." on success, or a clear error message on failure.                                   |
+| Delete with confirmation      | Deleting a task or a board asks for confirmation first. Deleting a board also removes its tasks, then returns to the board list.                                                                             |
+| Error handling                | `getHttpErrorMessage` turns network and HTTP errors into user-friendly messages, and a failed load shows a Retry button (on direct links too).                                                               |
+| Loading states                | The Store counts pending requests. Pages show "Loading…" and buttons show "Saving…" or "Deleting…". No request timeout is set, so a slow wake-up of the hosted API just keeps the loading message on screen. |
+| Avoid redundant requests      | Loaded and in-flight data are tracked in the Store, and route guards reuse the data that is already loaded instead of fetching it again.                                                                     |
+| Environment configuration     | `environment.ts` points to `http://localhost:3000` and `environment.production.ts` to the Render URL. `fileReplacements` in `angular.json` swaps them, and the files never hold secrets.                     |
+| Deployment                    | The frontend is on Netlify (`netlify.toml` with Node 24 and an SPA redirect) and the API is on Render (root directory `api/`, with CORS allowing the custom header).                                         |
+| Debugging with DevTools       | Redux DevTools runs with full features in development and read-only (`logOnly`) on the live site.                                                                                                            |
+| Testing                       | 77 unit tests, including `HttpTestingController` tests for the services and tests for loading, error, success and delete flows.                                                                              |
+
 ## Run Locally
 
 Use two terminals from the project directory.
