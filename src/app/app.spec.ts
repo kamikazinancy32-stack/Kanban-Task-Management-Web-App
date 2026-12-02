@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
 import { provideKanbanState } from './store/boards/boards.providers';
@@ -116,5 +117,68 @@ describe('App while the API is slow to respond', () => {
 
     expect(router.url).toBe('/boards/roadmap');
     expect(element.querySelector('.app-status')).toBeNull();
+  });
+});
+
+/** When the first board load fails, a deep link shows the error instead of "Page not found". */
+describe('App when the first board load fails', () => {
+  let firstLoad: Subject<BoardRecord[]> | null;
+
+  beforeEach(async () => {
+    firstLoad = new Subject<BoardRecord[]>();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    const boards: BoardRecord[] = MOCK_BOARDS.map(({ id, name, columns }) => ({
+      id,
+      name,
+      columns: structuredClone(columns),
+    }));
+
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        ...provideKanbanState(),
+        ...provideMockApi(),
+        {
+          provide: BoardService,
+          useValue: {
+            // The first request stays open until the test fails it; later requests succeed.
+            getBoards: () => firstLoad?.asObservable() ?? of(structuredClone(boards)),
+          },
+        },
+        provideRouter(routes),
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('keeps the board URL, shows the error with Retry, and loads the board on Retry', async () => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    const navigation = router.navigateByUrl('/boards/roadmap');
+    await new Promise((resolve) => setTimeout(resolve));
+
+    // The API answers the in-flight request with an error, e.g. while it is waking up.
+    const pending = firstLoad!;
+    firstLoad = null;
+    pending.error(new HttpErrorResponse({ status: 503 }));
+    await navigation;
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(router.url).toBe('/boards/roadmap');
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'The API encountered a problem.',
+    );
+
+    const retry = Array.from(element.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Retry',
+    );
+    retry?.click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(element.querySelector('.board-title')?.textContent).toContain('Roadmap');
   });
 });

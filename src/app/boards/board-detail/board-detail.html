@@ -90,6 +90,9 @@
       </section>
     }
   </div>
+} @else if (!loading() && !error()) {
+  <p class="board-missing">This board could not be found.</p>
+  <a class="button button-secondary" routerLink="/boards">Back to all boards</a>
 }
 
 <!-- Child route outlet: the task details modal (tasks/:taskId) appears here. -->

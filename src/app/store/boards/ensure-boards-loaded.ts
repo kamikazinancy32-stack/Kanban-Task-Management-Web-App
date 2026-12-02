@@ -33,7 +33,16 @@ export function loadBoardsIfNeeded(store: Store): void {
   }
 }
 
+/**
+ * Loads one board's tasks if they are not in the store yet. A successful loadBoards already
+ * includes every board's tasks, so this does nothing until the boards themselves are loaded.
+ * That also keeps a failed board load's error (and its Retry button) visible.
+ */
 export function loadTasksIfNeeded(store: Store, boardId: string): void {
+  if (!store.selectSignal(selectBoardsLoaded)()) {
+    return;
+  }
+
   const loaded = store.selectSignal(selectLoadedTaskBoardIds)();
   const loading = store.selectSignal(selectLoadingTaskBoardIds)();
 
