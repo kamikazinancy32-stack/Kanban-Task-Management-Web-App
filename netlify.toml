@@ -1,0 +1,15 @@
+# Netlify settings for the Angular frontend. The mock API is hosted separately (see api/).
+[build]
+  command = "npm run build"
+  publish = "dist/kanban-task-management/browser"
+
+[build.environment]
+  # Angular 22 requires Node.js 22.22+ or 24.15+.
+  NODE_VERSION = "24"
+
+# Single-page app fallback: serve index.html for every path so Angular's router can
+# handle direct visits and page refreshes on routes like /boards/roadmap.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
