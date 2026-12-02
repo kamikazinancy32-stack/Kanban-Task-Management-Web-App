@@ -2,7 +2,6 @@
 
 This Kanban Task Management application was first updated for **FEM16: State Management** and then extended for **FEM17: HTTP & APIs**. It is an existing Angular application: the UI, routes, forms, and NgRx feature have been retained while its data layer now uses a REST API: JSON Server on your machine during development, and the same mock API hosted on Render in production.
 
-**Live demo:** [https://YOUR-SITE-NAME.netlify.app](https://YOUR-SITE-NAME.netlify.app) · **API:** [https://YOUR-API-NAME.onrender.com/boards](https://YOUR-API-NAME.onrender.com/boards)
 
 ## Project Overview
 
